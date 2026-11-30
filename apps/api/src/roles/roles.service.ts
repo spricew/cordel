@@ -14,6 +14,8 @@ export const ALL_PERMISSIONS: Permission[] = [
   'member:remove',
   'member:update_role',
   'team:create',
+  'team:update',
+  'team:manage_members',
   'team:delete',
   'task:create',
   'task:assign',
