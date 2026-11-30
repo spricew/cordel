@@ -8,6 +8,7 @@ import {
   NAME_MIN_LENGTH,
   SLUG_MAX_LENGTH,
   SLUG_PATTERN,
+  TEAM_DESCRIPTION_MAX_LENGTH,
 } from '@/lib/organizations/presentation';
 import type { CreateTeamState } from '@/types';
 
@@ -22,6 +23,15 @@ export async function createTeamAction(
   const slug = String(formData.get('slug') ?? '')
     .trim()
     .toLowerCase();
+  const description = String(formData.get('description') ?? '').trim();
+  const memberIds = Array.from(
+    new Set(
+      formData
+        .getAll('memberIds')
+        .map((value) => String(value).trim())
+        .filter((value) => value.length > 0),
+    ),
+  );
 
   if (orgSlug.length === 0) {
     return { status: 'error', message: 'No pudimos identificar la organización.' };
@@ -43,9 +53,21 @@ export async function createTeamAction(
     fieldErrors.slug = 'No puede empezar ni terminar con guion, ni tener guiones seguidos';
   }
 
-  if (fieldErrors.name !== undefined || fieldErrors.slug !== undefined) {
+  if (description.length > TEAM_DESCRIPTION_MAX_LENGTH) {
+    fieldErrors.description = `La descripción no puede superar los ${TEAM_DESCRIPTION_MAX_LENGTH} caracteres`;
+  }
+
+  if (Object.keys(fieldErrors).length > 0) {
     return { status: 'error', fieldErrors };
   }
+
+  const payload: { name: string; slug: string; description?: string; memberIds?: string[] } = {
+    name,
+    slug,
+  };
+
+  if (description.length > 0) payload.description = description;
+  if (memberIds.length > 0) payload.memberIds = memberIds;
 
   let result: AuthFetchResult;
 
@@ -53,7 +75,7 @@ export async function createTeamAction(
     result = await authFetch(`/api/v1/organizations/${encodeURIComponent(orgSlug)}/teams`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, slug }),
+      body: JSON.stringify(payload),
     });
   } catch {
     return {
@@ -97,6 +119,13 @@ export async function createTeamAction(
     };
   }
 
+  if (result.response.status === 400) {
+    return {
+      status: 'error',
+      message: 'Revisa los datos del equipo e intenta de nuevo.',
+    };
+  }
+
   if (!result.response.ok) {
     return {
       status: 'error',
@@ -105,6 +134,7 @@ export async function createTeamAction(
   }
 
   revalidatePath(`/organizations/${orgSlug}`);
+  revalidatePath(`/organizations/${orgSlug}/teams/${slug}`);
   revalidatePath('/organizations');
 
   return { status: 'success' };
