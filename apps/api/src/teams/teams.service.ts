@@ -1,14 +1,34 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import type { EffectivePermissions, Role, Team, TeamMemberWithUser } from '@cordel/types';
 import { AuditService } from '../audit/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RolesService } from '../roles/roles.service.js';
 import type { CreateTeamDto } from './dto/create-team.dto.js';
-import type { Team, TeamMemberWithUser, EffectivePermissions } from '@cordel/types';
+import type { UpdateTeamDto } from './dto/update-team.dto.js';
+import type { AddTeamMemberDto, UpdateTeamMemberRoleDto } from './dto/team-member.dto.js';
 
-export interface CreatedTeam {
+interface TeamRow {
   id: string;
+  organizationId: string;
   name: string;
   slug: string;
+  description: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+interface TeamMemberRow {
+  teamId: string;
+  userId: string;
+  role: Role;
+  createdAt: Date;
+  updatedAt: Date;
+  user: { id: string; email: string; name: string };
 }
 
 @Injectable()
@@ -19,7 +39,10 @@ export class TeamsService {
     private readonly audit: AuditService,
   ) {}
 
-  public async create(orgSlug: string, dto: CreateTeamDto, userId: string): Promise<CreatedTeam> {
+  private async requireMembership(
+    orgSlug: string,
+    userId: string,
+  ): Promise<{ organizationId: string; organizationName: string }> {
     const membership = await this.prisma.membership.findFirst({
       where: { userId, organization: { slug: orgSlug } },
       include: { organization: true },
@@ -27,49 +50,23 @@ export class TeamsService {
     if (membership === null) {
       throw new NotFoundException('Organización no encontrada');
     }
-
-    // El chequeo de rol (403) vive en el PermissionGuard vía
-    // @RequirePermission('team:create'); el service solo valida datos.
-    const slugTaken = await this.prisma.team.findFirst({
-      where: { organizationId: membership.organizationId, slug: dto.slug },
-    });
-    if (slugTaken !== null) {
-      throw new ConflictException('Slug ya registrado');
-    }
-
-    // el organizationId viene de la membership, no del body ni cliente.
-    const team = await this.prisma.team.create({
-      data: {
-        name: dto.name,
-        slug: dto.slug,
-        organizationId: membership.organizationId,
-        members: { create: { userId, role: 'OWNER' } },
-      },
-    });
-    void this.audit.record({
-      action: 'TEAM_CREATED',
-      actorId: userId,
-      organizationId: membership.organizationId,
-      entityType: 'Team',
-      entityId: team.id,
-      metadata: { name: team.name, slug: team.slug },
-    });
     return {
-      id: team.id,
-      name: team.name,
-      slug: team.slug,
+      organizationId: membership.organizationId,
+      organizationName: membership.organization.name,
     };
   }
 
-  private toTeam(team: {
-    id: string;
-    organizationId: string;
-    name: string;
-    slug: string;
-    description: string | null;
-    createdAt: Date;
-    updatedAt: Date;
-  }): Team {
+  private async requireTeam(organizationId: string, teamSlug: string): Promise<TeamRow> {
+    const team = await this.prisma.team.findFirst({
+      where: { organizationId, slug: teamSlug },
+    });
+    if (team === null) {
+      throw new NotFoundException('Equipo no encontrado');
+    }
+    return team;
+  }
+
+  private toTeam(team: TeamRow): Team {
     return {
       id: team.id,
       organizationId: team.organizationId,
@@ -81,38 +78,113 @@ export class TeamsService {
     };
   }
 
-  public async list(orgSlug: string, userId: string): Promise<Team[]> {
-    const membership = await this.prisma.membership.findFirst({
-      where: { userId, organization: { slug: orgSlug } },
+  private toTeamMember(member: TeamMemberRow): TeamMemberWithUser {
+    return {
+      teamId: member.teamId,
+      userId: member.userId,
+      role: member.role,
+      createdAt: member.createdAt.toISOString(),
+      updatedAt: member.updatedAt.toISOString(),
+      user: {
+        id: member.user.id,
+        email: member.user.email,
+        name: member.user.name,
+      },
+    };
+  }
+
+  private async listTeamMembers(teamId: string): Promise<TeamMemberWithUser[]> {
+    const members = await this.prisma.teamMember.findMany({
+      where: { teamId },
+      include: { user: true },
+      orderBy: { createdAt: 'asc' },
     });
-    if (membership === null) {
-      throw new NotFoundException('Organización no encontrada');
+    return members.map((member) => this.toTeamMember(member));
+  }
+
+  public async create(orgSlug: string, dto: CreateTeamDto, userId: string): Promise<Team> {
+    const { organizationId } = await this.requireMembership(orgSlug, userId);
+
+    // El chequeo de rol (403) vive en el PermissionGuard vía
+    // @RequirePermission('team:create'); el service solo valida datos.
+    const slugTaken = await this.prisma.team.findFirst({
+      where: { organizationId, slug: dto.slug },
+    });
+    if (slugTaken !== null) {
+      throw new ConflictException('Slug ya registrado');
     }
 
+    const memberIds = [...new Set(dto.memberIds ?? [])].filter((id) => id !== userId);
+    if (memberIds.length > 0) {
+      const memberships = await this.prisma.membership.count({
+        where: { organizationId, userId: { in: memberIds } },
+      });
+      if (memberships !== memberIds.length) {
+        throw new BadRequestException('Uno o más usuarios no pertenecen a la organización');
+      }
+    }
+
+    // El organizationId viene de la membership, no del body ni del cliente.
+    const team = await this.prisma.team.create({
+      data: {
+        name: dto.name,
+        slug: dto.slug,
+        description: dto.description ?? null,
+        organizationId,
+        members: {
+          create: [
+            { userId, role: 'OWNER' },
+            ...memberIds.map((memberId) => ({ userId: memberId, role: 'MEMBER' as const })),
+          ],
+        },
+      },
+    });
+    void this.audit.record({
+      action: 'TEAM_CREATED',
+      actorId: userId,
+      organizationId,
+      entityType: 'Team',
+      entityId: team.id,
+      metadata: { name: team.name, slug: team.slug, memberCount: memberIds.length + 1 },
+    });
+    return this.toTeam(team);
+  }
+
+  public async list(orgSlug: string, userId: string): Promise<Team[]> {
+    const { organizationId } = await this.requireMembership(orgSlug, userId);
+
     const teams = await this.prisma.team.findMany({
-      where: { organizationId: membership.organizationId },
+      where: { organizationId },
       orderBy: { slug: 'asc' },
     });
 
-    return teams.map((t) => this.toTeam(t));
+    return teams.map((team) => this.toTeam(team));
   }
 
   public async findBySlug(orgSlug: string, teamSlug: string, userId: string): Promise<Team> {
-    const membership = await this.prisma.membership.findFirst({
-      where: { userId, organization: { slug: orgSlug } },
-    });
-    if (membership === null) {
-      throw new NotFoundException('Organización no encontrada');
-    }
-
-    const team = await this.prisma.team.findFirst({
-      where: { organizationId: membership.organizationId, slug: teamSlug },
-    });
-    if (team === null) {
-      throw new NotFoundException('Equipo no encontrado');
-    }
-
+    const { organizationId } = await this.requireMembership(orgSlug, userId);
+    const team = await this.requireTeam(organizationId, teamSlug);
     return this.toTeam(team);
+  }
+
+  public async update(
+    orgSlug: string,
+    teamSlug: string,
+    dto: UpdateTeamDto,
+    userId: string,
+  ): Promise<Team> {
+    const { organizationId } = await this.requireMembership(orgSlug, userId);
+    const team = await this.requireTeam(organizationId, teamSlug);
+
+    const data: { name?: string; description?: string | null } = {};
+    if (dto.name !== undefined) data.name = dto.name;
+    if (dto.description !== undefined) data.description = dto.description;
+
+    const updated = await this.prisma.team.update({
+      where: { id: team.id },
+      data,
+    });
+    return this.toTeam(updated);
   }
 
   public async findMembers(
@@ -120,34 +192,100 @@ export class TeamsService {
     teamSlug: string,
     userId: string,
   ): Promise<TeamMemberWithUser[]> {
+    const { organizationId } = await this.requireMembership(orgSlug, userId);
+    const team = await this.requireTeam(organizationId, teamSlug);
+    return this.listTeamMembers(team.id);
+  }
+
+  public async addMember(
+    orgSlug: string,
+    teamSlug: string,
+    dto: AddTeamMemberDto,
+    actorId: string,
+  ): Promise<TeamMemberWithUser> {
+    const { organizationId } = await this.requireMembership(orgSlug, actorId);
+    const team = await this.requireTeam(organizationId, teamSlug);
+
     const membership = await this.prisma.membership.findFirst({
-      where: { userId, organization: { slug: orgSlug } },
+      where: { organizationId, userId: dto.userId },
     });
     if (membership === null) {
-      throw new NotFoundException('Organización no encontrada');
+      throw new BadRequestException('El usuario no pertenece a la organización');
     }
 
-    const team = await this.prisma.team.findFirst({
-      where: { organizationId: membership.organizationId, slug: teamSlug },
+    const existing = await this.prisma.teamMember.findFirst({
+      where: { teamId: team.id, userId: dto.userId },
     });
-    if (team === null) {
-      throw new NotFoundException('Equipo no encontrado');
+    if (existing !== null) {
+      throw new ConflictException('El usuario ya pertenece al equipo');
     }
 
-    const members = await this.prisma.teamMember.findMany({
-      where: { teamId: team.id },
+    const created = await this.prisma.teamMember.create({
+      data: { teamId: team.id, userId: dto.userId, role: dto.role },
       include: { user: true },
-      orderBy: { createdAt: 'asc' },
     });
+    return this.toTeamMember(created);
+  }
 
-    return members.map((m) => ({
-      teamId: m.teamId,
-      userId: m.userId,
-      role: m.role,
-      createdAt: m.createdAt.toISOString(),
-      updatedAt: m.updatedAt.toISOString(),
-      user: { id: m.user.id, email: m.user.email, name: m.user.name },
-    }));
+  public async updateMemberRole(
+    orgSlug: string,
+    teamSlug: string,
+    memberUserId: string,
+    dto: UpdateTeamMemberRoleDto,
+    actorId: string,
+  ): Promise<TeamMemberWithUser> {
+    const { organizationId } = await this.requireMembership(orgSlug, actorId);
+    const team = await this.requireTeam(organizationId, teamSlug);
+
+    const member = await this.prisma.teamMember.findFirst({
+      where: { teamId: team.id, userId: memberUserId },
+      include: { user: true },
+    });
+    if (member === null) {
+      throw new NotFoundException('Miembro del equipo no encontrado');
+    }
+    if (member.role === 'OWNER') {
+      throw new ConflictException('No puedes cambiar el rol del propietario del equipo');
+    }
+
+    const updated = await this.prisma.teamMember.update({
+      where: { teamId_userId: { teamId: team.id, userId: memberUserId } },
+      data: { role: dto.role },
+      include: { user: true },
+    });
+    return this.toTeamMember(updated);
+  }
+
+  public async removeMember(
+    orgSlug: string,
+    teamSlug: string,
+    memberUserId: string,
+    actorId: string,
+  ): Promise<void> {
+    const { organizationId } = await this.requireMembership(orgSlug, actorId);
+    const team = await this.requireTeam(organizationId, teamSlug);
+
+    const member = await this.prisma.teamMember.findFirst({
+      where: { teamId: team.id, userId: memberUserId },
+    });
+    if (member === null) {
+      throw new NotFoundException('Miembro del equipo no encontrado');
+    }
+    if (member.role === 'OWNER') {
+      throw new ConflictException('No puedes quitar al propietario del equipo');
+    }
+
+    // Al salir del equipo, sus tareas quedan sin responsable: la
+    // asignación exige ser TeamMember y no debe sobrevivir al vínculo.
+    await this.prisma.$transaction([
+      this.prisma.task.updateMany({
+        where: { teamId: team.id, assigneeId: memberUserId },
+        data: { assigneeId: null },
+      }),
+      this.prisma.teamMember.delete({
+        where: { teamId_userId: { teamId: team.id, userId: memberUserId } },
+      }),
+    ]);
   }
 
   public async myEffectivePermissions(
