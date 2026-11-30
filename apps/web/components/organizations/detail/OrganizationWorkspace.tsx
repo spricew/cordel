@@ -182,6 +182,7 @@ export function OrganizationWorkspace({ data, initialSection }: OrganizationWork
 
               {activeSection === 'overview' ? (
                 <OverviewSection
+                  organizationSlug={organization.slug}
                   teams={teams}
                   members={members}
                   pendingInvitationsCount={pendingInvitations.length}
@@ -198,6 +199,7 @@ export function OrganizationWorkspace({ data, initialSection }: OrganizationWork
 
               {activeSection === 'teams' ? (
                 <TeamsSection
+                  organizationSlug={organization.slug}
                   teams={teams}
                   canManage={canManage}
                   onOpenCreateTeam={() => setIsCreateTeamOpen(true)}
@@ -234,6 +236,8 @@ export function OrganizationWorkspace({ data, initialSection }: OrganizationWork
         <CreateTeamModal
           organizationSlug={organization.slug}
           organizationName={organization.name}
+          currentUserId={currentUserId}
+          members={members}
           onClose={closeCreateTeam}
         />
       ) : null}

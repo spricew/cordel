@@ -10,6 +10,7 @@ import {
   IconUsersGroup,
 } from '@tabler/icons-react';
 import type { AuditLog, MembershipWithUser, Role, Team } from '@cordel/types';
+import Link from 'next/link';
 
 import { Button } from '@components/ui/Button';
 import { Chip } from '@components/ui/Chip';
@@ -27,6 +28,7 @@ import { AUDIT_EVENT_META, formatAuditDetail } from './audit-meta';
 import type { OrgSection } from './types';
 
 type OverviewSectionProps = {
+  organizationSlug: string;
   teams: Team[];
   members: MembershipWithUser[];
   pendingInvitationsCount: number;
@@ -41,6 +43,7 @@ type OverviewSectionProps = {
 };
 
 export function OverviewSection({
+  organizationSlug,
   teams,
   members,
   pendingInvitationsCount,
@@ -171,26 +174,28 @@ export function OverviewSection({
                 const teamAccent = accentFor(team.slug);
 
                 return (
-                  <li
-                    key={team.id}
-                    className="flex items-center gap-3.5 rounded-md border border-border-subtle bg-surface/50 px-4 py-3"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`grid size-9 shrink-0 place-items-center rounded-sm text-label-md ${AVATAR_TONES[teamAccent]}`}
+                  <li key={team.id}>
+                    <Link
+                      href={`/organizations/${encodeURIComponent(organizationSlug)}/teams/${encodeURIComponent(team.slug)}`}
+                      className="flex items-center gap-3.5 rounded-md border border-border-subtle bg-surface/50 px-4 py-3 transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
                     >
-                      {getInitials(team.name)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-label-lg text-primary">{team.name}</p>
-                      <p className="truncate text-data-sm text-muted">
-                        /{team.slug}
-                        {team.description ? ` · ${team.description}` : ''}
-                      </p>
-                    </div>
-                    <span className="hidden shrink-0 text-data-sm text-text-subtle sm:inline">
-                      {formatShortDate(team.createdAt)}
-                    </span>
+                      <span
+                        aria-hidden="true"
+                        className={`grid size-9 shrink-0 place-items-center rounded-sm text-label-md ${AVATAR_TONES[teamAccent]}`}
+                      >
+                        {getInitials(team.name)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-label-lg text-primary">{team.name}</p>
+                        <p className="truncate text-data-sm text-muted">
+                          /{team.slug}
+                          {team.description ? ` · ${team.description}` : ''}
+                        </p>
+                      </div>
+                      <span className="hidden shrink-0 text-data-sm text-text-subtle sm:inline">
+                        {formatShortDate(team.createdAt)}
+                      </span>
+                    </Link>
                   </li>
                 );
               })}
