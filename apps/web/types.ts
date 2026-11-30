@@ -1,4 +1,4 @@
-import type { CreatedInvitation } from '@cordel/types';
+import type { CreatedInvitation, Task } from '@cordel/types';
 
 export interface LoginActionState {
   message?: string;
@@ -22,12 +22,54 @@ export interface CreateOrganizationState {
 export interface CreateTeamFieldErrors {
   name?: string;
   slug?: string;
+  description?: string;
 }
 
 export interface CreateTeamState {
   status: 'idle' | 'success' | 'error';
   message?: string;
   fieldErrors?: CreateTeamFieldErrors;
+}
+
+export interface UpdateTeamFieldErrors {
+  name?: string;
+  description?: string;
+}
+
+export interface UpdateTeamState {
+  status: 'idle' | 'success' | 'error';
+  message?: string;
+  fieldErrors?: UpdateTeamFieldErrors;
+}
+
+export interface CreateTaskFieldErrors {
+  title?: string;
+  description?: string;
+  assigneeId?: string;
+  dueDate?: string;
+}
+
+export interface CreateTaskState {
+  status: 'idle' | 'success' | 'error';
+  message?: string;
+  fieldErrors?: CreateTaskFieldErrors;
+  task?: Task;
+}
+
+export interface TeamMemberFieldErrors {
+  userId?: string;
+  role?: string;
+}
+
+export interface TeamMemberState {
+  status: 'idle' | 'success' | 'error';
+  message?: string;
+  fieldErrors?: TeamMemberFieldErrors;
+}
+
+export interface MutationResult {
+  ok: boolean;
+  message?: string;
 }
 
 export interface CreateInvitationFieldErrors {
