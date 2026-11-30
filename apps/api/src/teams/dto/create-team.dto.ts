@@ -1,5 +1,15 @@
 import { Transform } from 'class-transformer';
-import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+
+export const TEAM_DESCRIPTION_MAX_LENGTH = 280;
 
 export class CreateTeamDto {
   @Transform(({ value }: { value: unknown }): unknown =>
@@ -22,4 +32,22 @@ export class CreateTeamDto {
     message: 'El slug solo puede contener letras minúsculas, números y guiones intermedios',
   })
   public slug!: string;
+
+  @Transform(({ value }: { value: unknown }): unknown => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim();
+    return trimmed === '' ? undefined : trimmed;
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(TEAM_DESCRIPTION_MAX_LENGTH)
+  public description?: string;
+
+  // Miembros de la organización que entran al equipo desde el inicio.
+  // El creador siempre se agrega como OWNER, aunque no venga en la lista.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  public memberIds?: string[];
 }
