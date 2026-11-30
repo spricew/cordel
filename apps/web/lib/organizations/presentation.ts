@@ -6,6 +6,7 @@ export const NAME_MIN_LENGTH = 2;
 export const NAME_MAX_LENGTH = 100;
 export const SLUG_MAX_LENGTH = 100;
 export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const TEAM_DESCRIPTION_MAX_LENGTH = 280;
 
 export const ROLE_LABELS: Record<Role, string> = {
   OWNER: 'Propietario',
