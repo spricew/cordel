@@ -8,6 +8,7 @@ import {
   IconUsersGroup,
 } from '@tabler/icons-react';
 import type { Team } from '@cordel/types';
+import Link from 'next/link';
 import { useMemo, useRef, useState } from 'react';
 
 import { Button } from '@components/ui/Button';
@@ -21,12 +22,18 @@ import {
 } from '@/lib/organizations/presentation';
 
 type TeamsSectionProps = {
+  organizationSlug: string;
   teams: Team[];
   canManage: boolean;
   onOpenCreateTeam: () => void;
 };
 
-export function TeamsSection({ teams, canManage, onOpenCreateTeam }: TeamsSectionProps) {
+export function TeamsSection({
+  organizationSlug,
+  teams,
+  canManage,
+  onOpenCreateTeam,
+}: TeamsSectionProps) {
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -104,9 +111,10 @@ export function TeamsSection({ teams, canManage, onOpenCreateTeam }: TeamsSectio
             const accent = accentFor(team.slug);
 
             return (
-              <article
+              <Link
                 key={team.id}
-                className="flex h-full min-h-48 flex-col rounded-lg border border-border bg-panel p-space-lg transition-colors hover:border-border-strong"
+                href={`/organizations/${encodeURIComponent(organizationSlug)}/teams/${encodeURIComponent(team.slug)}`}
+                className="flex h-full min-h-48 flex-col rounded-lg border border-border bg-panel p-space-lg transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
               >
                 <div className="flex items-center gap-3.5">
                   <span
@@ -135,7 +143,7 @@ export function TeamsSection({ teams, canManage, onOpenCreateTeam }: TeamsSectio
                     {formatShortDate(team.createdAt)}
                   </span>
                 </footer>
-              </article>
+              </Link>
             );
           })}
         </div>
