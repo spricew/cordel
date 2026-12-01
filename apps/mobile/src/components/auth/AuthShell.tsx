@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/layout/Screen';
 import { AppText } from '@/components/ui';
 import { config } from '@/config/env';
+import { appVersion } from '@/config/version';
 import { colors, radius, spacing } from '@/theme/tokens';
 
 export function AuthShell({
@@ -45,6 +46,10 @@ export function AuthShell({
       <View style={styles.panel}>{children}</View>
 
       <View style={styles.footer}>{footer}</View>
+
+      <AppText variant="dataSm" color={colors.textSubtle} style={styles.version}>
+        Versión {appVersion}
+      </AppText>
     </Screen>
   );
 }
@@ -77,6 +82,9 @@ const styles = StyleSheet.create({
   },
   heading: {
     gap: spacing.sm,
+  },
+  version: {
+    textAlign: 'center',
   },
   panel: {
     gap: spacing.md + 2,

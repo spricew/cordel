@@ -48,11 +48,18 @@ function parseTimeout(value: string | undefined): number {
  * se leen con claves dinámicas.
  */
 function loadConfig(): AppConfig {
+  const appEnv: AppEnv = process.env.EXPO_PUBLIC_APP_ENV === 'production' ? 'production' : 'development';
   const apiUrl = requireUrl('EXPO_PUBLIC_API_URL', process.env.EXPO_PUBLIC_API_URL);
+
+  // En producción el token viaja en cada petición: sin TLS quedaría expuesto.
+  if (appEnv === 'production' && !apiUrl.startsWith('https://')) {
+    throw new Error('En producción EXPO_PUBLIC_API_URL debe usar https://.');
+  }
+
   const prefix = normalizePrefix(process.env.EXPO_PUBLIC_API_PREFIX ?? DEFAULT_API_PREFIX);
 
   return {
-    appEnv: process.env.EXPO_PUBLIC_APP_ENV === 'production' ? 'production' : 'development',
+    appEnv,
     apiBaseUrl: `${apiUrl}${prefix}`,
     webUrl:
       process.env.EXPO_PUBLIC_WEB_URL === undefined || process.env.EXPO_PUBLIC_WEB_URL.trim() === ''
