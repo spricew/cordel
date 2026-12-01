@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { mkdir, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
@@ -11,6 +11,8 @@ import { createTransport, type Transporter } from 'nodemailer';
  *   flujo completo sin levantar un servidor de correo. */
 @Injectable()
 export class MailerService {
+  private readonly logger = new Logger(MailerService.name);
+
   public constructor(private readonly config: ConfigService) {}
 
   private transport(): Transporter {
@@ -40,6 +42,10 @@ export class MailerService {
   public async send(to: string, subject: string, text: string): Promise<void> {
     const host = this.config.get<string>('SMTP_HOST');
     if (host === undefined) {
+      // Sin SMTP en un servidor desplegado nadie lee storage/emails: el
+      // aviso deja rastro en los logs. El cuerpo no se registra porque
+      // las invitaciones llevan el token.
+      this.logger.warn(`SMTP_HOST no configurado: "${subject}" para ${to} no se envió`);
       await this.devFile(to, subject, text);
       return;
     }
