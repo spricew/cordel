@@ -13,6 +13,7 @@ import {
 import * as authApi from '@/api/auth';
 import type { LoginInput, RegisterInput, StoredSession } from '@/api/auth';
 import { configureApiClient, type ApiError } from '@/api/client';
+import { clearOfflineCache, setOfflineCacheScope } from '@/storage/offline-cache';
 
 import { clearSession, loadSession, saveSession } from './session-storage';
 
@@ -46,7 +47,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setSessionExpired(expired);
     setStatus('signed-out');
-    await clearSession();
+    // La caché offline tiene datos de la cuenta: se borra junto con el token.
+    setOfflineCacheScope(null);
+    await Promise.all([clearSession(), clearOfflineCache()]);
   }, []);
 
   useEffect(() => {
@@ -71,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       tokenRef.current = stored.token;
+      setOfflineCacheScope(stored.user.id);
       setSession(stored);
       setStatus('signed-in');
 
@@ -97,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const next: StoredSession = { token, expiresAt, user: { id, email, name } };
 
     tokenRef.current = token;
+    setOfflineCacheScope(id);
     await saveSession(next);
     setSession(next);
     setSessionExpired(false);
