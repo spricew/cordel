@@ -8,3 +8,6 @@ allowBuilds:
   '@prisma/engines': true
   prisma: true
   esbuild: true
+  # Binario nativo opcional de msgpackr (lo usa BullMQ para serializar
+  # trabajos más rápido). Trae binarios precompilados.
+  msgpackr-extract: true
