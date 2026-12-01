@@ -22,7 +22,7 @@ Todas las URLs salen de variables `EXPO_PUBLIC_*` (ver `.env.example`):
 | `EXPO_PUBLIC_APP_ENV`        | `development` o `production`. Cambia nombre e identificador de la app. |
 | `EXPO_PUBLIC_API_URL`        | URL base de la API, sin `/api/v1`.                        |
 | `EXPO_PUBLIC_API_PREFIX`     | Prefijo global de la API. Por defecto `/api/v1`.          |
-| `EXPO_PUBLIC_WEB_URL`        | URL de la web, para los enlaces de invitación.            |
+| `EXPO_PUBLIC_WEB_URL`        | Opcional. URL de la web, solo como ejemplo en la pantalla de invitaciones. |
 | `EXPO_PUBLIC_API_TIMEOUT_MS` | Tiempo máximo por petición.                               |
 
 Expo elige el archivo según el comando:

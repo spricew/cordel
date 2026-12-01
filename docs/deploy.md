@@ -156,7 +156,8 @@ En `apps/mobile/eas.json` reemplaza en los perfiles `preview` y `production`:
 | Variable                  | Valor                       |
 | :------------------------ | :-------------------------- |
 | `EXPO_PUBLIC_API_URL`     | `https://<url-de-la-api>`   |
-| `EXPO_PUBLIC_WEB_URL`     | `https://<url-de-la-web>`   |
+
+`EXPO_PUBLIC_WEB_URL` es opcional: la app solo la muestra como ejemplo en la pantalla de invitaciones y acepta el enlace o el token sin ella. Puedes agregarla al `env` de cada perfil cuando tengas la web desplegada.
 
 Copia los mismos valores en `apps/mobile/.env.production` para probar en local con `pnpm --filter @cordel/mobile start:prod` antes de compilar.
 
@@ -196,7 +197,7 @@ Google Play pide una cuenta de desarrollador y una ficha de la app; App Store pi
 | :--------- | :---------------------------------------------------------------------------------------------- |
 | API        | `DATABASE_URL`, `DIRECT_URL`, `DATABASE_SSL`, `DATABASE_POOL_MAX`, `REDIS_URL`, `APP_URL`, `FREE_MAX_*` y, opcional, `SMTP_*` |
 | Web        | `API_URL`                                                                                       |
-| App móvil  | `EXPO_PUBLIC_APP_ENV`, `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_API_PREFIX`, `EXPO_PUBLIC_WEB_URL`, `EXPO_PUBLIC_API_TIMEOUT_MS` |
+| App móvil  | `EXPO_PUBLIC_APP_ENV`, `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_API_PREFIX`, `EXPO_PUBLIC_API_TIMEOUT_MS` y, opcional, `EXPO_PUBLIC_WEB_URL` |
 
 ## Lista de comprobación final
 

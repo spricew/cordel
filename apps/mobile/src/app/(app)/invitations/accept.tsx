@@ -70,7 +70,9 @@ export default function AcceptInvitationScreen() {
         label="Enlace o código"
         value={value}
         onChangeText={setValue}
-        placeholder={`${config.webUrl}/invitations?token=…`}
+        placeholder={
+          config.webUrl !== null ? `${config.webUrl}/invitations?token=…` : 'Enlace o código de invitación'
+        }
         autoCapitalize="none"
         autoCorrect={false}
         multiline
