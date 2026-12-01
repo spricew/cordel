@@ -52,16 +52,35 @@ pnpm --filter @cordel/mobile start   # abre Expo; escanea el QR con Expo Go
 
 `pnpm --filter @cordel/mobile typecheck` verifica los tipos.
 
+## Pruebas
+
+```bash
+pnpm --filter @cordel/mobile test            # Jest: unitarias, componentes e integración
+pnpm --filter @cordel/mobile test:coverage   # con reporte de cobertura
+```
+
+Las pruebas viven en carpetas `__tests__` junto al código. `fetch` y SecureStore se simulan; el resto (cliente HTTP, AuthProvider, caché) corre real.
+
+## Modo offline
+
+Las pantallas de organizaciones, organización, equipo y tarea guardan la última respuesta en SQLite (`expo-sqlite`). Sin red muestran esos datos con un aviso; los cambios necesitan conexión. La caché se separa por usuario, caduca a los 7 días y se borra al cerrar sesión.
+
+## Versiones y liberaciones
+
+Ver [docs/versiones-y-liberaciones.md](./docs/versiones-y-liberaciones.md) y [CHANGELOG.md](./CHANGELOG.md). La auditoría contra los requisitos del curso está en [docs/auditoria-requisitos.md](./docs/auditoria-requisitos.md).
+
 ## Estructura
 
 ```text
 src/
 ├── app/            # rutas (expo-router): (auth) login/registro, (app) flujo autenticado
 ├── api/            # cliente HTTP, guards de respuesta y un módulo por recurso
+├── repositories/   # combinan llamadas de api/ en modelos de pantalla y su política de caché
+├── storage/        # caché offline (SQLite en el teléfono, memoria en web y pruebas)
 ├── auth/           # AuthProvider y almacenamiento seguro de la sesión
 ├── components/     # ui/ (sistema de diseño), layout/ y piezas de dominio
 ├── config/env.ts   # lectura y validación de variables de entorno
-├── hooks/          # useApiResource: carga, recarga al enfocar y pull to refresh
+├── hooks/          # useApiResource: carga, caché offline, recarga al enfocar y pull to refresh
 ├── lib/            # textos, formatos y utilidades compartidas
 └── theme/          # tokens de DESIGN.md (colores, tipografía, radios, sombras)
 ```
