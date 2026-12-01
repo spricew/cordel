@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 
 import { TeamWorkspace } from '@components/teams/detail/TeamWorkspace';
+import { isValidTeamSection, type TeamSection } from '@components/teams/detail/types';
 import { ButtonLink } from '@components/ui/Button';
 
 import { getCurrentUser } from '@/lib/auth/current-user';
@@ -10,7 +11,13 @@ import { getTeamDetail } from '@/lib/teams/get-team-detail';
 
 type TeamPageProps = {
   params: Promise<{ orgSlug: string; teamSlug: string }>;
+  searchParams: Promise<{ tab?: string | string[] }>;
 };
+
+function initialSectionFrom(value: string | string[] | undefined): TeamSection {
+  const tab = Array.isArray(value) ? value[0] : value;
+  return isValidTeamSection(tab) ? tab : 'overview';
+}
 
 export async function generateMetadata({ params }: TeamPageProps): Promise<Metadata> {
   const user = await getCurrentUser();
@@ -30,7 +37,7 @@ export async function generateMetadata({ params }: TeamPageProps): Promise<Metad
   };
 }
 
-export default async function TeamDetailPage({ params }: TeamPageProps) {
+export default async function TeamDetailPage({ params, searchParams }: TeamPageProps) {
   const user = await getCurrentUser();
 
   if (user === null) {
@@ -38,6 +45,7 @@ export default async function TeamDetailPage({ params }: TeamPageProps) {
   }
 
   const { orgSlug, teamSlug } = await params;
+  const { tab } = await searchParams;
   const result = await getTeamDetail(orgSlug, teamSlug, user.id);
 
   if (!result.ok) {
@@ -56,7 +64,7 @@ export default async function TeamDetailPage({ params }: TeamPageProps) {
     return <TeamUnavailable orgSlug={orgSlug} teamSlug={teamSlug} />;
   }
 
-  return <TeamWorkspace data={result.data} />;
+  return <TeamWorkspace data={result.data} initialSection={initialSectionFrom(tab)} />;
 }
 
 function TeamAccessDenied({ orgSlug }: { orgSlug: string }) {

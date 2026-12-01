@@ -33,9 +33,10 @@ import { TEAM_NAV_ITEMS, type TeamSection } from './types';
 
 type TeamWorkspaceProps = {
   data: TeamDetailData;
+  initialSection: TeamSection;
 };
 
-export function TeamWorkspace({ data }: TeamWorkspaceProps) {
+export function TeamWorkspace({ data, initialSection }: TeamWorkspaceProps) {
   const {
     organization,
     team,
@@ -53,7 +54,7 @@ export function TeamWorkspace({ data }: TeamWorkspaceProps) {
     tasksAccess,
   } = data;
 
-  const [activeSection, setActiveSection] = useState<TeamSection>('overview');
+  const [activeSection, setActiveSection] = useState<TeamSection>(initialSection);
   const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false);
   const [isAddMemberOpen, setIsAddMemberOpen] = useState(false);
   const [isEditTeamOpen, setIsEditTeamOpen] = useState(false);
