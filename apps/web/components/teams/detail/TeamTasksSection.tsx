@@ -4,6 +4,7 @@ import {
   IconAlertTriangle,
   IconChecklist,
   IconLock,
+  IconPencil,
   IconPlus,
   IconSearchOff,
   IconTrash,
@@ -27,6 +28,8 @@ import {
 } from '@/lib/teams/presentation';
 
 import { deleteTaskAction, updateTaskStatusAction } from '@/actions/taskActions';
+
+import { EditTaskModal } from './EditTaskModal';
 
 type StatusFilter = 'all' | TaskStatus;
 
@@ -66,6 +69,7 @@ export function TeamTasksSection({
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [pendingTaskId, setPendingTaskId] = useState<string | null>(null);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
   const [error, setError] = useState<string | undefined>(undefined);
   const [isPending, startTransition] = useTransition();
@@ -324,6 +328,19 @@ export function TeamTasksSection({
                     <Chip tone="neutral">{TASK_STATUS_LABELS[task.status]}</Chip>
                   )}
 
+                  {canUpdateTask ? (
+                    <Button
+                      variant="ghost"
+                      size="md"
+                      aria-label={`Editar la tarea ${task.title}`}
+                      className="min-h-8 min-w-8 px-2 text-muted hover:text-action"
+                      onClick={() => setEditingTask(task)}
+                      disabled={isRowPending}
+                    >
+                      <IconPencil aria-hidden="true" className="size-4" stroke={1.75} />
+                    </Button>
+                  ) : null}
+
                   {canDeleteTask ? (
                     isConfirmingDelete ? (
                       <div className="flex items-center gap-1.5">
@@ -363,6 +380,16 @@ export function TeamTasksSection({
           })}
         </ul>
       )}
+
+      {editingTask !== null ? (
+        <EditTaskModal
+          orgSlug={orgSlug}
+          teamSlug={teamSlug}
+          task={editingTask}
+          members={members}
+          onClose={() => setEditingTask(null)}
+        />
+      ) : null}
     </div>
   );
 }

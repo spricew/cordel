@@ -56,6 +56,21 @@ export interface CreateTaskState {
   task?: Task;
 }
 
+export interface UpdateTaskFieldErrors {
+  title?: string;
+  description?: string;
+  status?: string;
+  priority?: string;
+  assigneeId?: string;
+  dueDate?: string;
+}
+
+export interface UpdateTaskState {
+  status: 'idle' | 'success' | 'error';
+  message?: string;
+  fieldErrors?: UpdateTaskFieldErrors;
+}
+
 export interface TeamMemberFieldErrors {
   userId?: string;
   role?: string;
