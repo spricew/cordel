@@ -22,6 +22,7 @@ lerna-debug.log*
 .env
 .env.*
 !.env.example
+!.env.*.example
 
 # misc
 .DS_Store

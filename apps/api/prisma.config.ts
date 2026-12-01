@@ -8,7 +8,10 @@ export default defineConfig({
     seed: 'tsx prisma/seed.ts',
   },
   datasource: {
-    url: process.env['DATABASE_URL'],
+    // La CLI (migrate, studio) prefiere la conexión directa: el pooler de
+    // Supabase en modo transacción no soporta lo que necesita migrate.
+    // Sin DIRECT_URL se usa la misma URL que la API.
+    url: process.env['DIRECT_URL'] ?? process.env['DATABASE_URL'],
     // Mesa de trabajo de Prisma: aquí construye el schema futuro para
     // calcular el SQL de cada migración. Nunca guarda datos reales.
     // `migrate dev` la gestiona sola en una terminal interactiva;
