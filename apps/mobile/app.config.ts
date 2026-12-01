@@ -7,10 +7,15 @@ type AppEnv = 'development' | 'production';
 const APP_ENV: AppEnv = process.env.EXPO_PUBLIC_APP_ENV === 'production' ? 'production' : 'development';
 const IS_PRODUCTION = APP_ENV === 'production';
 
+// Proyecto de EAS vinculado con `eas init` (@spricew/cordel). Con
+// configuración dinámica la CLI no puede escribirlo sola.
+const EAS_PROJECT_ID = '6162e65a-24b2-4983-8f5c-b552e8370bfe';
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: IS_PRODUCTION ? 'Cordel' : 'Cordel (dev)',
   slug: 'cordel',
+  owner: 'spricew',
   scheme: 'cordel',
   version: '0.1.0',
   orientation: 'portrait',
@@ -54,5 +59,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   extra: {
     appEnv: APP_ENV,
+    eas: {
+      projectId: EAS_PROJECT_ID,
+    },
   },
 });
