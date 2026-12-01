@@ -13,20 +13,35 @@ export class UpdateTaskDto {
   @MaxLength(150, { message: 'El título no puede superar 150 caracteres' })
   public title?: string;
 
-  @Transform(({ value }: { value: unknown }): unknown =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  // Cadena vacía borra la descripción (queda en null).
+  @Transform(({ value }: { value: unknown }): unknown => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim();
+    return trimmed === '' ? null : trimmed;
+  })
   @IsOptional()
   @IsString({ message: 'La descripción debe ser texto' })
-  public description?: string;
+  public description?: string | null;
 
+  // Cadena vacía quita al responsable (queda en null).
+  @Transform(({ value }: { value: unknown }): unknown => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim();
+    return trimmed === '' ? null : trimmed;
+  })
   @IsOptional()
   @IsString({ message: 'El responsable debe ser un id de usuario' })
-  public assigneeId?: string;
+  public assigneeId?: string | null;
 
+  // Cadena vacía quita la fecha límite (queda en null).
+  @Transform(({ value }: { value: unknown }): unknown => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim();
+    return trimmed === '' ? null : trimmed;
+  })
   @IsOptional()
   @IsDateString({}, { message: 'La fecha límite debe ser una fecha ISO' })
-  public dueDate?: string;
+  public dueDate?: string | null;
 
   @IsOptional()
   @IsEnum(TASK_PRIORITIES, {

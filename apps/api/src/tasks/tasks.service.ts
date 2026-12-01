@@ -98,9 +98,9 @@ export class TasksService {
   // asignar a alguien de fuera rompería el aislamiento de lectura.
   private async assertAssigneeIsTeamMember(
     teamId: string,
-    userId: string | undefined,
+    userId: string | null | undefined,
   ): Promise<void> {
-    if (userId === undefined) return;
+    if (userId === undefined || userId === null) return;
     const member = await this.prisma.teamMember.findFirst({
       where: { userId, teamId },
     });
@@ -211,18 +211,20 @@ export class TasksService {
 
     const data: {
       title?: string;
-      description?: string;
-      assigneeId?: string;
+      description?: string | null;
+      assigneeId?: string | null;
       status?: UpdateTaskDto['status'];
       priority?: UpdateTaskDto['priority'];
-      dueDate?: Date;
+      dueDate?: Date | null;
     } = {};
     if (dto.title !== undefined) data.title = dto.title;
     if (dto.description !== undefined) data.description = dto.description;
     if (dto.assigneeId !== undefined) data.assigneeId = dto.assigneeId;
     if (dto.status !== undefined) data.status = dto.status;
     if (dto.priority !== undefined) data.priority = dto.priority;
-    if (dto.dueDate !== undefined) data.dueDate = new Date(dto.dueDate);
+    if (dto.dueDate !== undefined) {
+      data.dueDate = dto.dueDate === null ? null : new Date(dto.dueDate);
+    }
 
     const task = await this.prisma.task.update({
       where: { id: taskId },
