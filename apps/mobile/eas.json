@@ -1,0 +1,34 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "production",
+        "EXPO_PUBLIC_API_URL": "https://api.cordel.example",
+        "EXPO_PUBLIC_API_PREFIX": "/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://cordel.example",
+        "EXPO_PUBLIC_API_TIMEOUT_MS": "10000"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_APP_ENV": "production",
+        "EXPO_PUBLIC_API_URL": "https://api.cordel.example",
+        "EXPO_PUBLIC_API_PREFIX": "/api/v1",
+        "EXPO_PUBLIC_WEB_URL": "https://cordel.example",
+        "EXPO_PUBLIC_API_TIMEOUT_MS": "10000"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
