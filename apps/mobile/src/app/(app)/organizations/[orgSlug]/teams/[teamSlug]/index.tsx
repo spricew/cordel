@@ -1,16 +1,14 @@
-import type { EffectivePermissions, Task, TaskStatus, Team, TeamMemberWithUser } from '@cordel/types';
+import type { TaskStatus } from '@cordel/types';
 import { IconChecklist, IconLock, IconPlus } from '@tabler/icons-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { ApiResult } from '@/api/client';
-import { listTasks } from '@/api/tasks';
-import { getEffectivePermissions, getTeam, listTeamMembers } from '@/api/teams';
 import { useAuth } from '@/auth/AuthProvider';
 import { MemberLine } from '@/components/MemberLine';
 import { TaskRow } from '@/components/TaskRow';
 import { ErrorStateFor } from '@/components/layout/ErrorStateFor';
+import { OfflineBanner } from '@/components/layout/OfflineBanner';
 import { Screen } from '@/components/layout/Screen';
 import {
   AppText,
@@ -24,8 +22,8 @@ import {
   type Option,
 } from '@/components/ui';
 import { useApiResource } from '@/hooks/useApiResource';
-import { combine } from '@/lib/combine';
 import { ROLE_LABELS } from '@/lib/presentation';
+import { cachePolicies, loadTeamDetail } from '@/repositories/workspace-repository';
 import { colors, spacing } from '@/theme/tokens';
 
 type StatusFilter = 'all' | 'mine' | TaskStatus;
@@ -39,37 +37,16 @@ const FILTERS: readonly Option<StatusFilter>[] = [
   { value: 'DONE', label: 'Completadas' },
 ];
 
-interface TeamDetail {
-  team: Team;
-  members: TeamMemberWithUser[];
-  permissions: EffectivePermissions;
-  /* null cuando la persona es de la organización pero no del equipo:
-   * el aislamiento por equipo responde 403 a la lista de tareas. */
-  tasks: Task[] | null;
-}
-
 export default function TeamScreen() {
   const { orgSlug, teamSlug } = useLocalSearchParams<{ orgSlug: string; teamSlug: string }>();
   const { user } = useAuth();
   const [filter, setFilter] = useState<StatusFilter>('all');
 
-  const loader = useCallback(async (): Promise<ApiResult<TeamDetail>> => {
-    const [base, tasks] = await Promise.all([
-      combine([
-        getTeam(orgSlug, teamSlug),
-        listTeamMembers(orgSlug, teamSlug),
-        getEffectivePermissions(orgSlug, teamSlug),
-      ] as const),
-      listTasks(orgSlug, teamSlug),
-    ]);
-    if (!base.ok) return base;
-    if (!tasks.ok && tasks.error.reason !== 'forbidden') return tasks;
-
-    const [team, members, permissions] = base.data;
-    return { ok: true, data: { team, members, permissions, tasks: tasks.ok ? tasks.data : null } };
-  }, [orgSlug, teamSlug]);
-
-  const { state, refreshing, refresh } = useApiResource(loader);
+  const loader = useCallback(() => loadTeamDetail(orgSlug, teamSlug), [orgSlug, teamSlug]);
+  const { state, refreshing, refresh, offline, lastSyncedAt } = useApiResource(
+    loader,
+    cachePolicies.team(orgSlug, teamSlug),
+  );
   const detail = state.status === 'ready' ? state.data : null;
 
   const visibleTasks = useMemo(() => {
@@ -93,6 +70,7 @@ export default function TeamScreen() {
     <>
       <Stack.Screen options={{ title: detail?.team.name ?? '' }} />
       <Screen refreshing={refreshing} onRefresh={() => void refresh()}>
+        <OfflineBanner visible={offline} lastSyncedAt={lastSyncedAt} />
         {state.status === 'loading' ? <LoadingView /> : null}
         {state.status === 'error' ? (
           <ErrorStateFor error={state.error} onRetry={() => void refresh()} />

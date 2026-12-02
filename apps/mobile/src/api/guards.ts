@@ -26,7 +26,7 @@ const ROLES: readonly Role[] = ['OWNER', 'ADMIN', 'MEMBER'];
 const STATUSES: readonly TaskStatus[] = ['PENDING', 'IN_PROGRESS', 'DONE', 'BLOCKED'];
 const PRIORITIES: readonly Priority[] = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
 
-function isRecord(value: unknown): value is UnknownRecord {
+export function isRecord(value: unknown): value is UnknownRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 

@@ -9,10 +9,10 @@ import {
 import { router, Stack } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { listMyOrganizations } from '@/api/organizations';
 import { useAuth } from '@/auth/AuthProvider';
 import { ErrorStateFor } from '@/components/layout/ErrorStateFor';
 import { HeaderAction } from '@/components/layout/HeaderAction';
+import { OfflineBanner } from '@/components/layout/OfflineBanner';
 import { Screen } from '@/components/layout/Screen';
 import {
   AppText,
@@ -26,6 +26,7 @@ import {
 } from '@/components/ui';
 import { useApiResource } from '@/hooks/useApiResource';
 import { ROLE_LABELS } from '@/lib/presentation';
+import { cachePolicies, loadOrganizations } from '@/repositories/workspace-repository';
 import { colors, spacing } from '@/theme/tokens';
 
 function OrganizationRow({ organization }: { organization: OrganizationOverview }) {
@@ -64,7 +65,10 @@ function OrganizationRow({ organization }: { organization: OrganizationOverview 
 
 export default function OrganizationsScreen() {
   const { user, signOut } = useAuth();
-  const { state, refreshing, refresh } = useApiResource(listMyOrganizations);
+  const { state, refreshing, refresh, offline, lastSyncedAt } = useApiResource(
+    loadOrganizations,
+    cachePolicies.organizations(),
+  );
 
   const firstName = user?.name.split(' ')[0] ?? '';
 
@@ -78,6 +82,8 @@ export default function OrganizationsScreen() {
         }}
       />
       <Screen refreshing={refreshing} onRefresh={() => void refresh()}>
+        <OfflineBanner visible={offline} lastSyncedAt={lastSyncedAt} />
+
         <View style={styles.heading}>
           <AppText variant="headlineLg">Hola, {firstName}</AppText>
           <AppText variant="bodyLg" color={colors.muted}>

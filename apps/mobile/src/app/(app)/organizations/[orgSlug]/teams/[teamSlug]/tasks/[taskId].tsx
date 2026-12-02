@@ -1,21 +1,19 @@
-import type { EffectivePermissions, Subtask, Task, TaskStatus, TeamMemberWithUser } from '@cordel/types';
+import type { TaskStatus } from '@cordel/types';
 import { IconCalendarDue, IconFlag, IconPencil, IconTrash, IconUser } from '@tabler/icons-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { ApiResult } from '@/api/client';
-import { deleteTask, getTask, listSubtasks, updateTask } from '@/api/tasks';
-import { getEffectivePermissions, listTeamMembers } from '@/api/teams';
+import { deleteTask, updateTask } from '@/api/tasks';
 import { useAuth } from '@/auth/AuthProvider';
 import { ErrorStateFor } from '@/components/layout/ErrorStateFor';
+import { OfflineBanner } from '@/components/layout/OfflineBanner';
 import { HeaderAction } from '@/components/layout/HeaderAction';
 import { Screen } from '@/components/layout/Screen';
 import { SubtaskList } from '@/components/SubtaskList';
 import { TaskForm, type TaskFormSubmit } from '@/components/TaskForm';
 import { AppText, Button, Card, Chip, FormMessage, LoadingView, OptionGroup } from '@/components/ui';
 import { useApiResource } from '@/hooks/useApiResource';
-import { combine } from '@/lib/combine';
 import { confirmDestructive } from '@/lib/confirm';
 import {
   formatDueDate,
@@ -26,14 +24,8 @@ import {
   TASK_STATUS_LABELS,
   TASK_STATUS_OPTIONS,
 } from '@/lib/presentation';
+import { cachePolicies, loadTaskDetail } from '@/repositories/workspace-repository';
 import { colors, spacing } from '@/theme/tokens';
-
-interface TaskDetail {
-  task: Task;
-  members: TeamMemberWithUser[];
-  permissions: EffectivePermissions;
-  subtasks: Subtask[];
-}
 
 const STATUS_CHOICES = TASK_STATUS_OPTIONS.map((value) => ({ value, label: TASK_STATUS_LABELS[value] }));
 
@@ -67,19 +59,14 @@ export default function TaskScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loader = useCallback(async (): Promise<ApiResult<TaskDetail>> => {
-    const result = await combine([
-      getTask(orgSlug, teamSlug, taskId),
-      listTeamMembers(orgSlug, teamSlug),
-      getEffectivePermissions(orgSlug, teamSlug),
-      listSubtasks(orgSlug, teamSlug, taskId),
-    ] as const);
-    if (!result.ok) return result;
-    const [task, members, permissions, subtasks] = result.data;
-    return { ok: true, data: { task, members, permissions, subtasks } };
-  }, [orgSlug, teamSlug, taskId]);
-
-  const { state, refreshing, refresh, setData } = useApiResource(loader);
+  const loader = useCallback(
+    () => loadTaskDetail(orgSlug, teamSlug, taskId),
+    [orgSlug, teamSlug, taskId],
+  );
+  const { state, refreshing, refresh, setData, offline, lastSyncedAt } = useApiResource(
+    loader,
+    cachePolicies.task(orgSlug, teamSlug, taskId),
+  );
   const detail = state.status === 'ready' ? state.data : null;
 
   const permissions = detail?.permissions.permissions ?? [];
@@ -152,6 +139,7 @@ export default function TaskScreen() {
         }}
       />
       <Screen keyboard={editing} refreshing={refreshing} onRefresh={editing ? undefined : () => void refresh()}>
+        <OfflineBanner visible={offline} lastSyncedAt={lastSyncedAt} />
         {state.status === 'loading' ? <LoadingView /> : null}
         {state.status === 'error' ? (
           <ErrorStateFor error={state.error} onRetry={() => void refresh()} />

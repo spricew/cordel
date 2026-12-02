@@ -4,8 +4,9 @@ export interface AppConfig {
   appEnv: AppEnv;
   /** URL base de la API incluyendo el prefijo global, sin barra final. */
   apiBaseUrl: string;
-  /** URL del sitio web, sin barra final. */
-  webUrl: string;
+  /** URL del sitio web, sin barra final. Opcional: solo se usa como
+   * ejemplo en la pantalla de invitaciones. */
+  webUrl: string | null;
   requestTimeoutMs: number;
 }
 
@@ -47,13 +48,23 @@ function parseTimeout(value: string | undefined): number {
  * se leen con claves dinámicas.
  */
 function loadConfig(): AppConfig {
+  const appEnv: AppEnv = process.env.EXPO_PUBLIC_APP_ENV === 'production' ? 'production' : 'development';
   const apiUrl = requireUrl('EXPO_PUBLIC_API_URL', process.env.EXPO_PUBLIC_API_URL);
+
+  // En producción el token viaja en cada petición: sin TLS quedaría expuesto.
+  if (appEnv === 'production' && !apiUrl.startsWith('https://')) {
+    throw new Error('En producción EXPO_PUBLIC_API_URL debe usar https://.');
+  }
+
   const prefix = normalizePrefix(process.env.EXPO_PUBLIC_API_PREFIX ?? DEFAULT_API_PREFIX);
 
   return {
-    appEnv: process.env.EXPO_PUBLIC_APP_ENV === 'production' ? 'production' : 'development',
+    appEnv,
     apiBaseUrl: `${apiUrl}${prefix}`,
-    webUrl: requireUrl('EXPO_PUBLIC_WEB_URL', process.env.EXPO_PUBLIC_WEB_URL),
+    webUrl:
+      process.env.EXPO_PUBLIC_WEB_URL === undefined || process.env.EXPO_PUBLIC_WEB_URL.trim() === ''
+        ? null
+        : requireUrl('EXPO_PUBLIC_WEB_URL', process.env.EXPO_PUBLIC_WEB_URL),
     requestTimeoutMs: parseTimeout(process.env.EXPO_PUBLIC_API_TIMEOUT_MS),
   };
 }

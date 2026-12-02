@@ -39,3 +39,9 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local signing credentials and build outputs
+up-keystore.jks
+credentials.json
+*.apk
+credentials.random-backup.json

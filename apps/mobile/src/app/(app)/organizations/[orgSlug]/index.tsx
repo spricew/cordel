@@ -1,14 +1,12 @@
-import type { MembershipWithUser, Organization, Team } from '@cordel/types';
+import type { Team } from '@cordel/types';
 import { IconChevronRight, IconPlus, IconUsersGroup } from '@tabler/icons-react-native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import type { ApiResult } from '@/api/client';
-import { getOrganization, listOrganizationMembers } from '@/api/organizations';
-import { listTeams } from '@/api/teams';
 import { useAuth } from '@/auth/AuthProvider';
 import { ErrorStateFor } from '@/components/layout/ErrorStateFor';
+import { OfflineBanner } from '@/components/layout/OfflineBanner';
 import { Screen } from '@/components/layout/Screen';
 import {
   AppText,
@@ -21,15 +19,9 @@ import {
   StateView,
 } from '@/components/ui';
 import { useApiResource } from '@/hooks/useApiResource';
-import { combine } from '@/lib/combine';
 import { orgRoleCan, ROLE_LABELS } from '@/lib/presentation';
+import { cachePolicies, loadOrganizationDetail } from '@/repositories/workspace-repository';
 import { colors, spacing } from '@/theme/tokens';
-
-interface OrganizationDetail {
-  organization: Organization;
-  teams: Team[];
-  members: MembershipWithUser[];
-}
 
 function TeamRow({ orgSlug, team }: { orgSlug: string; team: Team }) {
   return (
@@ -62,18 +54,11 @@ export default function OrganizationScreen() {
   const { orgSlug } = useLocalSearchParams<{ orgSlug: string }>();
   const { user } = useAuth();
 
-  const loader = useCallback(async (): Promise<ApiResult<OrganizationDetail>> => {
-    const result = await combine([
-      getOrganization(orgSlug),
-      listTeams(orgSlug),
-      listOrganizationMembers(orgSlug),
-    ] as const);
-    if (!result.ok) return result;
-    const [organization, teams, members] = result.data;
-    return { ok: true, data: { organization, teams, members } };
-  }, [orgSlug]);
-
-  const { state, refreshing, refresh } = useApiResource(loader);
+  const loader = useCallback(() => loadOrganizationDetail(orgSlug), [orgSlug]);
+  const { state, refreshing, refresh, offline, lastSyncedAt } = useApiResource(
+    loader,
+    cachePolicies.organization(orgSlug),
+  );
 
   const detail = state.status === 'ready' ? state.data : null;
   const myRole = detail?.members.find((member) => member.userId === user?.id)?.role ?? 'MEMBER';
@@ -83,6 +68,7 @@ export default function OrganizationScreen() {
     <>
       <Stack.Screen options={{ title: detail?.organization.name ?? '' }} />
       <Screen refreshing={refreshing} onRefresh={() => void refresh()}>
+        <OfflineBanner visible={offline} lastSyncedAt={lastSyncedAt} />
         {state.status === 'loading' ? <LoadingView /> : null}
         {state.status === 'error' ? (
           <ErrorStateFor error={state.error} onRetry={() => void refresh()} />
