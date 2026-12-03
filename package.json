@@ -12,7 +12,6 @@
     "dev": "docker compose up -d && pnpm --parallel -r run dev",
     "dev:local": "node scripts/start-redis.mjs && pnpm --parallel -r run dev",
     "dev:web": "pnpm --filter @cordel/web run dev",
-    "dev:mobile": "pnpm --filter @cordel/mobile run start",
     "dev:api": "docker compose up -d && pnpm --filter @cordel/api run dev",
     "dev:api:local": "node scripts/start-redis.mjs && pnpm --filter @cordel/api run dev",
     "build": "pnpm -r build",
