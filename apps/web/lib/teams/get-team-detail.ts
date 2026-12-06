@@ -4,6 +4,7 @@ import type {
   Organization,
   Permission,
   Role,
+  Subtask,
   Task,
   Team,
   TeamMemberWithUser,
@@ -13,6 +14,7 @@ import {
   isEffectivePermissions,
   isMembershipWithUserList,
   isOrganization,
+  isSubtaskList,
   isTaskList,
   isTeam,
   isTeamMemberWithUserList,
@@ -34,10 +36,14 @@ export interface TeamDetailData {
   canCreateTask: boolean;
   canUpdateTask: boolean;
   canDeleteTask: boolean;
+  canCreateSubtask: boolean;
+  canUpdateSubtask: boolean;
   members: TeamMemberWithUser[];
   organizationMembers: MembershipWithUser[];
   tasks: Task[] | null;
   tasksAccess: TeamTasksAccess;
+  subtasks: Subtask[] | null;
+  subtasksAccess: TeamTasksAccess;
   renderedAt: number;
 }
 
@@ -132,6 +138,37 @@ export const getTeamDetail = cache(
       return { ok: false, reason: 'not-found' };
     }
 
+    // Las subtareas se piden por tarea: la API no las incluye en el
+    // listado y el aislamiento exige ser miembro del equipo.
+    let subtasks: Subtask[] | null = null;
+    let subtasksAccess: TeamTasksAccess = 'error';
+
+    if (tasks !== null) {
+      const subtaskResults = await Promise.all(
+        tasks.map((task) =>
+          fetchTyped(
+            `/api/v1/organizations/${encodedOrg}/teams/${encodedTeam}/tasks/${encodeURIComponent(task.id)}/subtasks`,
+            isSubtaskList,
+          ),
+        ),
+      );
+
+      if (subtaskResults.every((result) => result.ok)) {
+        subtasks = subtaskResults.flatMap((result) => (result.ok ? result.data : []));
+        subtasksAccess = 'member';
+      } else {
+        const unauthorized = subtaskResults.some(
+          (result) => !result.ok && result.reason === 'unauthorized',
+        );
+        const notFound = subtaskResults.some(
+          (result) => !result.ok && result.reason === 'not-found',
+        );
+
+        if (unauthorized) return { ok: false, reason: 'unauthorized' };
+        if (notFound) return { ok: false, reason: 'not-found' };
+      }
+    }
+
     const permissions = permissionsResult.data;
 
     return {
@@ -149,10 +186,14 @@ export const getTeamDetail = cache(
         canCreateTask: permissions.permissions.includes('task:create'),
         canUpdateTask: permissions.permissions.includes('task:update'),
         canDeleteTask: permissions.permissions.includes('task:delete'),
+        canCreateSubtask: permissions.permissions.includes('subtask:create'),
+        canUpdateSubtask: permissions.permissions.includes('subtask:update'),
         members: membersResult.data,
         organizationMembers: orgMembersResult.data,
         tasks,
         tasksAccess,
+        subtasks,
+        subtasksAccess,
         renderedAt: Date.now(),
       },
     };

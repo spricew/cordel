@@ -48,10 +48,13 @@ export function TeamWorkspace({ data, initialSection }: TeamWorkspaceProps) {
     canCreateTask,
     canUpdateTask,
     canDeleteTask,
+    canCreateSubtask,
+    canUpdateSubtask,
     members,
     organizationMembers,
     tasks,
     tasksAccess,
+    subtasks,
   } = data;
 
   const [activeSection, setActiveSection] = useState<TeamSection>(initialSection);
@@ -241,9 +244,13 @@ export function TeamWorkspace({ data, initialSection }: TeamWorkspaceProps) {
                   tasks={tasks}
                   tasksAccess={tasksAccess}
                   members={members}
+                  currentUserId={currentUserId}
                   canCreateTask={canCreateTask}
                   canUpdateTask={canUpdateTask}
                   canDeleteTask={canDeleteTask}
+                  canCreateSubtask={canCreateSubtask}
+                  canUpdateSubtask={canUpdateSubtask}
+                  subtasks={subtasks}
                   onOpenCreateTask={() => setIsCreateTaskOpen(true)}
                 />
               ) : null}

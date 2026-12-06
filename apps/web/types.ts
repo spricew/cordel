@@ -1,4 +1,4 @@
-import type { CreatedInvitation, Task } from '@cordel/types';
+import type { CreatedInvitation, Subtask, Task } from '@cordel/types';
 
 export interface LoginActionState {
   message?: string;
@@ -69,6 +69,22 @@ export interface UpdateTaskState {
   status: 'idle' | 'success' | 'error';
   message?: string;
   fieldErrors?: UpdateTaskFieldErrors;
+}
+
+export interface SubtaskFieldErrors {
+  title?: string;
+  description?: string;
+  status?: string;
+  priority?: string;
+  dueDate?: string;
+  blockedReason?: string;
+}
+
+export interface SubtaskFormState {
+  status: 'idle' | 'success' | 'error';
+  message?: string;
+  fieldErrors?: SubtaskFieldErrors;
+  subtask?: Subtask;
 }
 
 export interface TeamMemberFieldErrors {

@@ -8,6 +8,7 @@ import type {
   Permission,
   Priority,
   Role,
+  Subtask,
   Task,
   TaskStatus,
   Team,
@@ -126,6 +127,29 @@ export function isTask(value: unknown): value is Task {
 
 export function isTaskList(value: unknown): value is Task[] {
   return Array.isArray(value) && value.every(isTask);
+}
+
+export function isSubtask(value: unknown): value is Subtask {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.id === 'string' &&
+    typeof value.taskId === 'string' &&
+    typeof value.title === 'string' &&
+    (value.description === null || typeof value.description === 'string') &&
+    isTaskStatus(value.status) &&
+    isPriority(value.priority) &&
+    (value.dueDate === null || typeof value.dueDate === 'string') &&
+    (value.blockedReason === null || typeof value.blockedReason === 'string') &&
+    (value.blockedAt === null || typeof value.blockedAt === 'string') &&
+    typeof value.position === 'number' &&
+    typeof value.createdAt === 'string' &&
+    typeof value.updatedAt === 'string'
+  );
+}
+
+export function isSubtaskList(value: unknown): value is Subtask[] {
+  return Array.isArray(value) && value.every(isSubtask);
 }
 
 export function isInvitation(value: unknown): value is Invitation {

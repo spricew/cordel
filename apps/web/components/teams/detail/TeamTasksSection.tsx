@@ -9,7 +9,7 @@ import {
   IconSearchOff,
   IconTrash,
 } from '@tabler/icons-react';
-import type { Task, TaskStatus, TeamMemberWithUser } from '@cordel/types';
+import type { Subtask, Task, TaskStatus, TeamMemberWithUser } from '@cordel/types';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState, useTransition } from 'react';
 
@@ -30,6 +30,7 @@ import {
 import { deleteTaskAction, updateTaskStatusAction } from '@/actions/taskActions';
 
 import { EditTaskModal } from './EditTaskModal';
+import { TaskSubtasks } from './TaskSubtasks';
 
 type StatusFilter = 'all' | TaskStatus;
 
@@ -39,9 +40,13 @@ type TeamTasksSectionProps = {
   tasks: Task[] | null;
   tasksAccess: TeamTasksAccess;
   members: TeamMemberWithUser[];
+  currentUserId: string;
   canCreateTask: boolean;
   canUpdateTask: boolean;
   canDeleteTask: boolean;
+  canCreateSubtask: boolean;
+  canUpdateSubtask: boolean;
+  subtasks: Subtask[] | null;
   onOpenCreateTask: () => void;
 };
 
@@ -59,9 +64,13 @@ export function TeamTasksSection({
   tasks,
   tasksAccess,
   members,
+  currentUserId,
   canCreateTask,
   canUpdateTask,
   canDeleteTask,
+  canCreateSubtask,
+  canUpdateSubtask,
+  subtasks,
   onOpenCreateTask,
 }: TeamTasksSectionProps) {
   const router = useRouter();
@@ -75,6 +84,21 @@ export function TeamTasksSection({
   const [isPending, startTransition] = useTransition();
 
   const taskList = useMemo(() => tasks ?? [], [tasks]);
+
+  const subtasksByTask = useMemo(() => {
+    const grouped = new Map<string, Subtask[]>();
+
+    for (const subtask of subtasks ?? []) {
+      const current = grouped.get(subtask.taskId);
+      if (current === undefined) {
+        grouped.set(subtask.taskId, [subtask]);
+      } else {
+        current.push(subtask);
+      }
+    }
+
+    return grouped;
+  }, [subtasks]);
 
   const filteredTasks = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -300,6 +324,16 @@ export function TeamTasksSection({
                     <span>Vence: {formatDueDate(task.dueDate)}</span>
                     <span>Creada: {formatShortDate(task.createdAt)}</span>
                   </div>
+
+                  <TaskSubtasks
+                    orgSlug={orgSlug}
+                    teamSlug={teamSlug}
+                    task={task}
+                    subtasks={subtasks === null ? null : (subtasksByTask.get(task.id) ?? [])}
+                    currentUserId={currentUserId}
+                    canCreateSubtask={canCreateSubtask}
+                    canUpdateSubtask={canUpdateSubtask}
+                  />
                 </div>
 
                 <div className="flex shrink-0 flex-wrap items-center gap-2">
