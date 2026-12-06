@@ -218,7 +218,7 @@ export class SubtasksService {
 
     const data: {
       title?: string;
-      description?: string;
+      description?: string | null;
       status?: UpdateSubtaskDto['status'];
       priority?: UpdateSubtaskDto['priority'];
       dueDate?: Date | null;
@@ -228,7 +228,9 @@ export class SubtasksService {
     if (dto.title !== undefined) data.title = dto.title;
     if (dto.description !== undefined) data.description = dto.description;
     if (dto.priority !== undefined) data.priority = dto.priority;
-    if (dto.dueDate !== undefined) data.dueDate = new Date(dto.dueDate);
+    if (dto.dueDate !== undefined) {
+      data.dueDate = dto.dueDate === null ? null : new Date(dto.dueDate);
+    }
 
     if (dto.status !== undefined) data.status = dto.status;
 
