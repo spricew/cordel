@@ -18,6 +18,19 @@ export class NotificationsController {
     return this.notifications.listMine(user.id, query.unread === true);
   }
 
+  @Get('notifications/unread-count')
+  public async unreadCount(@CurrentUser() user: UserSummary): Promise<{ count: number }> {
+    const count = await this.notifications.countUnread(user.id);
+    return { count };
+  }
+
+  @Patch('notifications/read-all')
+  @HttpCode(HttpStatus.OK)
+  public async markAllRead(@CurrentUser() user: UserSummary): Promise<{ updated: number }> {
+    const updated = await this.notifications.markAllRead(user.id);
+    return { updated };
+  }
+
   @Patch('notifications/:notificationId/read')
   @HttpCode(HttpStatus.OK)
   public markRead(

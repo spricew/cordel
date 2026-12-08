@@ -76,8 +76,24 @@ export class NotificationsService {
     const rows = await this.prisma.notification.findMany({
       where: { userId, ...(unreadOnly ? { readAt: null } : {}) },
       orderBy: { createdAt: 'desc' },
+      // La bandeja muestra lo reciente; el historial completo llegará con paginación.
+      take: 50,
     });
     return rows.map((row) => this.toNotification(row));
+  }
+
+  public async countUnread(userId: string): Promise<number> {
+    return this.prisma.notification.count({
+      where: { userId, readAt: null },
+    });
+  }
+
+  public async markAllRead(userId: string): Promise<number> {
+    const result = await this.prisma.notification.updateMany({
+      where: { userId, readAt: null },
+      data: { readAt: new Date() },
+    });
+    return result.count;
   }
 
   public async markRead(userId: string, notificationId: string): Promise<Notification> {
