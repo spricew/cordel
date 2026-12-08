@@ -4,6 +4,8 @@ import type {
   EffectivePermissions,
   Invitation,
   MembershipWithUser,
+  Notification,
+  NotificationType,
   Organization,
   Permission,
   Priority,
@@ -238,4 +240,40 @@ export function isEffectivePermissions(value: unknown): value is EffectivePermis
     Array.isArray(value.permissions) &&
     value.permissions.every(isPermission)
   );
+}
+
+export function isNotificationType(value: unknown): value is NotificationType {
+  return (
+    value === 'TASK_ASSIGNED' ||
+    value === 'TASK_DUE_SOON' ||
+    value === 'SUBTASK_BLOCKED' ||
+    value === 'SUBTASK_UNBLOCKED' ||
+    value === 'MEMBER_ADDED'
+  );
+}
+
+export function isNotification(value: unknown): value is Notification {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.id === 'string' &&
+    typeof value.organizationId === 'string' &&
+    (value.teamId === null || typeof value.teamId === 'string') &&
+    typeof value.userId === 'string' &&
+    isNotificationType(value.type) &&
+    typeof value.title === 'string' &&
+    typeof value.body === 'string' &&
+    (value.taskId === null || typeof value.taskId === 'string') &&
+    (value.subtaskId === null || typeof value.subtaskId === 'string') &&
+    (value.readAt === null || typeof value.readAt === 'string') &&
+    typeof value.createdAt === 'string'
+  );
+}
+
+export function isNotificationList(value: unknown): value is Notification[] {
+  return Array.isArray(value) && value.every(isNotification);
+}
+
+export function isUnreadCount(value: unknown): value is { count: number } {
+  return isRecord(value) && typeof value.count === 'number' && Number.isInteger(value.count);
 }
