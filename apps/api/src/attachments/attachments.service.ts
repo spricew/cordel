@@ -274,6 +274,18 @@ export class AttachmentsService {
     return { bytes, mimeType: attachment.mimeType, fileName: attachment.fileName };
   }
 
+  /* Limpieza de archivos cuando cae su tarea o subtarea. Las filas ya
+   * se borraron en la transacción del padre; aquí solo queda el disco.
+   * Best-effort: un archivo ausente no debe tumbar el borrado. */
+  public async removeStoredFiles(storageKeys: string[]): Promise<void> {
+    if (storageKeys.length === 0) return;
+
+    const dir = this.storageDir();
+    await Promise.all(
+      storageKeys.map((storageKey) => unlink(path.join(dir, storageKey)).catch(() => undefined)),
+    );
+  }
+
   public async remove(
     orgSlug: string,
     teamSlug: string,

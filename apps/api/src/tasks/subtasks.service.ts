@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AttachmentsService } from '../attachments/attachments.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type { CreateSubtaskDto } from './dto/create-subtask.dto.js';
 import type { UpdateSubtaskDto } from './dto/update-subtask.dto.js';
@@ -24,6 +25,7 @@ export class SubtasksService {
   public constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly attachments: AttachmentsService,
   ) {}
 
   private toSubtask(subtask: {
@@ -261,9 +263,10 @@ export class SubtasksService {
       data.blockedAt = null;
     }
 
-    if (dto.status === 'IN_PROGRESS') {
-      // Regla de dependencias (tabla SubtaskDependency): para INICIAR,
-      // todas las subtareas de las que depende tienen que estar DONE.
+    if (dto.status === 'IN_PROGRESS' || dto.status === 'DONE') {
+      // Regla de dependencias (tabla SubtaskDependency): para avanzar
+      // o completar, todas las subtareas de las que depende tienen que
+      // estar DONE.
       const pending = await this.prisma.subtaskDependency.count({
         where: {
           subtaskId: subtaskId,
@@ -324,15 +327,27 @@ export class SubtasksService {
     const task = await this.findTeamTask(organizationId, teamId, taskId);
     await this.findTeamSubtask(task.id, subtaskId);
 
-    // Las dependencias son FK restrictivas: se quitan en ambas
-    // direcciones antes de borrar (resto de FK van con SetNull).
+    // Las dependencias son FK restrictivas y los comentarios/adjuntos
+    // van con SetNull: sin borrarlos aquí quedarían huérfanos. Se
+    // guardan las claves del almacén para limpiar el disco después.
+    const attachments = await this.prisma.attachment.findMany({
+      where: { subtaskId },
+      select: { storageKey: true },
+    });
+
     await this.prisma.$transaction([
+      this.prisma.comment.deleteMany({ where: { subtaskId } }),
+      this.prisma.attachment.deleteMany({ where: { subtaskId } }),
       this.prisma.subtaskDependency.deleteMany({ where: { subtaskId } }),
       this.prisma.subtaskDependency.deleteMany({
         where: { dependsOnSubtaskId: subtaskId },
       }),
       this.prisma.subtask.delete({ where: { id: subtaskId } }),
     ]);
+
+    await this.attachments.removeStoredFiles(
+      attachments.map((attachment) => attachment.storageKey),
+    );
   }
 
   public async addDependency(
@@ -371,6 +386,40 @@ export class SubtasksService {
     });
     if (duplicate !== null) {
       throw new ConflictException('Esa dependencia ya existe');
+    }
+
+    // Ciclos: la nueva arista subtaskId → dependsOnSubtaskId es válida
+    // solo si no existe ya un camino de vuelta hacia subtaskId. El
+    // grafo entero vive en la misma tarea, así que una sola consulta
+    // basta para recorrerlo.
+    const edges = await this.prisma.subtaskDependency.findMany({
+      where: { subtask: { taskId: task.id } },
+      select: { subtaskId: true, dependsOnSubtaskId: true },
+    });
+    const graph = new Map<string, string[]>();
+
+    for (const edge of edges) {
+      const targets = graph.get(edge.subtaskId);
+      if (targets === undefined) {
+        graph.set(edge.subtaskId, [edge.dependsOnSubtaskId]);
+      } else {
+        targets.push(edge.dependsOnSubtaskId);
+      }
+    }
+
+    const pending = [dto.dependsOnSubtaskId];
+    const visited = new Set<string>();
+
+    while (pending.length > 0) {
+      const current = pending.pop();
+      if (current === undefined || visited.has(current)) continue;
+
+      if (current === subtaskId) {
+        throw new BadRequestException('Esa dependencia crearía un ciclo');
+      }
+
+      visited.add(current);
+      pending.push(...(graph.get(current) ?? []));
     }
 
     await this.prisma.subtaskDependency.create({

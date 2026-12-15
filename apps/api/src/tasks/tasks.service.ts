@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AttachmentsService } from '../attachments/attachments.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type { CreateTaskDto } from './dto/create-task.dto.js';
 import type { UpdateTaskDto } from './dto/update-task.dto.js';
@@ -19,6 +20,7 @@ export class TasksService {
   public constructor(
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
+    private readonly attachments: AttachmentsService,
   ) {}
 
   private toTask(task: {
@@ -264,10 +266,24 @@ export class TasksService {
     const { organizationId, teamId } = await this.resolveTeam(orgSlug, teamSlug);
     await this.findTeamTask(organizationId, teamId, taskId);
 
+    // Los adjuntos y comentarios cuelgan con FK opcional (SetNull): si
+    // no se borran aquí quedarían huérfanos, sin tarea ni subtarea. Se
+    // guardan las claves del almacén para limpiar el disco al final.
+    const attachments = await this.prisma.attachment.findMany({
+      where: { OR: [{ taskId }, { subtask: { taskId } }] },
+      select: { storageKey: true },
+    });
+
     // Las subtareas (y sus dependencias) cuelgan de la tarea con FK
     // restrictiva: se limpian de abajo hacia arriba en una transacción —
     // o la base rechazaría borrar la tarea con hijos.
     await this.prisma.$transaction([
+      this.prisma.comment.deleteMany({
+        where: { OR: [{ taskId }, { subtask: { taskId } }] },
+      }),
+      this.prisma.attachment.deleteMany({
+        where: { OR: [{ taskId }, { subtask: { taskId } }] },
+      }),
       this.prisma.subtaskDependency.deleteMany({
         where: { subtask: { taskId } },
       }),
@@ -277,5 +293,9 @@ export class TasksService {
       this.prisma.subtask.deleteMany({ where: { taskId } }),
       this.prisma.task.delete({ where: { id: taskId } }),
     ]);
+
+    await this.attachments.removeStoredFiles(
+      attachments.map((attachment) => attachment.storageKey),
+    );
   }
 }
