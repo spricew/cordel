@@ -1,6 +1,8 @@
 import type {
+  Attachment,
   AuditAction,
   AuditLog,
+  Comment,
   EffectivePermissions,
   Invitation,
   MembershipWithUser,
@@ -11,6 +13,7 @@ import type {
   Priority,
   Role,
   Subtask,
+  SubtaskDependency,
   Task,
   TaskStatus,
   Team,
@@ -152,6 +155,58 @@ export function isSubtask(value: unknown): value is Subtask {
 
 export function isSubtaskList(value: unknown): value is Subtask[] {
   return Array.isArray(value) && value.every(isSubtask);
+}
+
+export function isSubtaskDependency(value: unknown): value is SubtaskDependency {
+  if (!isRecord(value)) return false;
+
+  return typeof value.subtaskId === 'string' && typeof value.dependsOnSubtaskId === 'string';
+}
+
+export function isSubtaskDependencyList(value: unknown): value is SubtaskDependency[] {
+  return Array.isArray(value) && value.every(isSubtaskDependency);
+}
+
+export function isComment(value: unknown): value is Comment {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.id === 'string' &&
+    typeof value.organizationId === 'string' &&
+    typeof value.teamId === 'string' &&
+    (value.taskId === null || typeof value.taskId === 'string') &&
+    (value.subtaskId === null || typeof value.subtaskId === 'string') &&
+    typeof value.authorId === 'string' &&
+    typeof value.body === 'string' &&
+    typeof value.createdAt === 'string' &&
+    typeof value.updatedAt === 'string'
+  );
+}
+
+export function isCommentList(value: unknown): value is Comment[] {
+  return Array.isArray(value) && value.every(isComment);
+}
+
+export function isAttachment(value: unknown): value is Attachment {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.id === 'string' &&
+    typeof value.organizationId === 'string' &&
+    typeof value.teamId === 'string' &&
+    (value.taskId === null || typeof value.taskId === 'string') &&
+    (value.subtaskId === null || typeof value.subtaskId === 'string') &&
+    typeof value.fileName === 'string' &&
+    typeof value.storageKey === 'string' &&
+    typeof value.mimeType === 'string' &&
+    typeof value.sizeBytes === 'number' &&
+    typeof value.uploadedById === 'string' &&
+    typeof value.createdAt === 'string'
+  );
+}
+
+export function isAttachmentList(value: unknown): value is Attachment[] {
+  return Array.isArray(value) && value.every(isAttachment);
 }
 
 export function isInvitation(value: unknown): value is Invitation {

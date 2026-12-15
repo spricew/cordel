@@ -1,6 +1,13 @@
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
+  experimental: {
+    // Un adjunto de 5 MB viaja en base64 dentro del body del Server
+    // Action (~6.7 MB); el límite por defecto es 1 MB.
+    serverActions: {
+      bodySizeLimit: '8mb',
+    },
+  },
   async headers() {
     return [
       {

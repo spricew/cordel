@@ -28,7 +28,10 @@ function failureMessage(status: number): string {
   return 'No pudimos completar la operación. Intenta de nuevo.';
 }
 
-function revalidate(orgSlug: string, teamSlug: string): void {
+function revalidate(orgSlug: string, teamSlug: string, taskId?: string): void {
+  if (taskId !== undefined) {
+    revalidatePath(`/organizations/${orgSlug}/teams/${teamSlug}/tasks/${taskId}`);
+  }
   revalidatePath(`/organizations/${orgSlug}/teams/${teamSlug}`);
   revalidatePath(`/organizations/${orgSlug}`);
 }
@@ -69,7 +72,7 @@ export async function updateTaskStatusAction(
     return { ok: false, message: 'No pudimos preparar la solicitud. Intenta de nuevo.' };
   }
 
-  revalidate(orgSlug, teamSlug);
+  revalidate(orgSlug, teamSlug, taskId);
   return { ok: true };
 }
 
@@ -103,7 +106,7 @@ export async function deleteTaskAction(input: TaskMutationInput): Promise<Mutati
     return { ok: false, message: 'No pudimos preparar la solicitud. Intenta de nuevo.' };
   }
 
-  revalidate(orgSlug, teamSlug);
+  revalidate(orgSlug, teamSlug, taskId);
   return { ok: true };
 }
 
@@ -219,6 +222,6 @@ export async function updateTaskAction(
     return { status: 'error', message: 'No pudimos preparar la solicitud. Intenta de nuevo.' };
   }
 
-  revalidate(orgSlug, teamSlug);
+  revalidate(orgSlug, teamSlug, taskId);
   return { status: 'success' };
 }

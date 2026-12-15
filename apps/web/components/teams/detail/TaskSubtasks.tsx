@@ -1,7 +1,7 @@
 'use client';
 
 import { IconChevronDown, IconLock, IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
-import type { Subtask, Task, TaskStatus } from '@cordel/types';
+import type { Subtask, SubtaskDependency, Task, TaskStatus } from '@cordel/types';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 
@@ -18,6 +18,7 @@ import {
 } from '@/lib/teams/presentation';
 
 import { BlockSubtaskModal } from './BlockSubtaskModal';
+import { SubtaskDependencies } from './SubtaskDependencies';
 import { SubtaskModal } from './SubtaskModal';
 
 type TaskSubtasksProps = {
@@ -28,6 +29,9 @@ type TaskSubtasksProps = {
   currentUserId: string;
   canCreateSubtask: boolean;
   canUpdateSubtask: boolean;
+  /** undefined oculta la sección; null indica que no se pudo cargar. */
+  dependencies?: SubtaskDependency[] | null;
+  defaultExpanded?: boolean;
 };
 
 export function TaskSubtasks({
@@ -38,9 +42,11 @@ export function TaskSubtasks({
   currentUserId,
   canCreateSubtask,
   canUpdateSubtask,
+  dependencies,
+  defaultExpanded = false,
 }: TaskSubtasksProps) {
   const router = useRouter();
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const [isCreating, setIsCreating] = useState(false);
   const [editing, setEditing] = useState<Subtask | null>(null);
   const [blocking, setBlocking] = useState<Subtask | null>(null);
@@ -198,6 +204,24 @@ export function TaskSubtasks({
                           </span>
                         ) : null}
                       </div>
+
+                      {dependencies !== undefined ? (
+                        dependencies === null ? (
+                          <p className="text-data-sm text-error">
+                            No pudimos cargar las dependencias de esta subtarea.
+                          </p>
+                        ) : (
+                          <SubtaskDependencies
+                            orgSlug={orgSlug}
+                            teamSlug={teamSlug}
+                            taskId={task.id}
+                            subtask={subtask}
+                            subtasks={subtasks}
+                            dependencies={dependencies}
+                            canManage={canManage}
+                          />
+                        )
+                      ) : null}
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center gap-1.5">

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 import type { Priority, TaskStatus } from '@cordel/types';
 
 import { authFetch } from '@/lib/api';
+import { readApiMessage } from '@/lib/api-error-message';
 import { PRIORITY_OPTIONS, TASK_STATUS_OPTIONS } from '@/lib/teams/presentation';
 import type { MutationResult, SubtaskFormState } from '@/types';
 
@@ -34,7 +35,10 @@ function isPriority(value: string): value is Priority {
   return PRIORITY_OPTIONS.includes(value as Priority);
 }
 
-function revalidate(orgSlug: string, teamSlug: string): void {
+function revalidate(orgSlug: string, teamSlug: string, taskId?: string): void {
+  if (taskId !== undefined) {
+    revalidatePath(`/organizations/${orgSlug}/teams/${teamSlug}/tasks/${taskId}`);
+  }
   revalidatePath(`/organizations/${orgSlug}/teams/${teamSlug}`);
   revalidatePath(`/organizations/${orgSlug}`);
 }
@@ -51,34 +55,8 @@ function failureMessage(status: number): string {
   if (status === 401) return 'Tu sesión expiró. Vuelve a iniciar sesión.';
   if (status === 403) return 'No tienes permiso para modificar esta subtarea.';
   if (status === 404) return 'No encontramos la subtarea solicitada.';
+  if (status === 409) return 'Esa dependencia ya existe.';
   return 'No pudimos completar la operación. Intenta de nuevo.';
-}
-
-/**
- * La API responde con mensajes concretos (p. ej. dependencias sin
- * completar); se prefieren al mensaje genérico cuando existen.
- */
-async function readApiMessage(response: Response): Promise<string | undefined> {
-  try {
-    const payload: unknown = await response.json();
-
-    if (typeof payload !== 'object' || payload === null) return undefined;
-
-    const message = (payload as { message?: unknown }).message;
-
-    if (typeof message === 'string' && message.trim() !== '') {
-      return message;
-    }
-
-    if (Array.isArray(message)) {
-      const parts = message.filter((part): part is string => typeof part === 'string');
-      if (parts.length > 0) return parts.join(' ');
-    }
-  } catch {
-    return undefined;
-  }
-
-  return undefined;
 }
 
 type FormFields = {
@@ -199,7 +177,7 @@ export async function createSubtaskAction(
     return { status: 'error', message: 'No pudimos preparar la solicitud. Intenta de nuevo.' };
   }
 
-  revalidate(fields.orgSlug, fields.teamSlug);
+  revalidate(fields.orgSlug, fields.teamSlug, fields.taskId);
   return { status: 'success' };
 }
 
@@ -267,7 +245,7 @@ export async function updateSubtaskAction(
     return { status: 'error', message: 'No pudimos preparar la solicitud. Intenta de nuevo.' };
   }
 
-  revalidate(fields.orgSlug, fields.teamSlug);
+  revalidate(fields.orgSlug, fields.teamSlug, fields.taskId);
   return { status: 'success' };
 }
 
@@ -326,7 +304,7 @@ export async function updateSubtaskStatusAction(
     return { ok: false, message: 'No pudimos preparar la solicitud. Intenta de nuevo.' };
   }
 
-  revalidate(orgSlug, teamSlug);
+  revalidate(orgSlug, teamSlug, taskId);
   return { ok: true };
 }
 
@@ -364,6 +342,100 @@ export async function deleteSubtaskAction(input: DeleteSubtaskInput): Promise<Mu
     return { ok: false, message: 'No pudimos preparar la solicitud. Intenta de nuevo.' };
   }
 
-  revalidate(orgSlug, teamSlug);
+  revalidate(orgSlug, teamSlug, taskId);
+  return { ok: true };
+}
+
+export interface SubtaskDependencyInput extends UpdateSubtaskInput {
+  dependsOnSubtaskId: string;
+}
+
+export async function addSubtaskDependencyAction(
+  input: SubtaskDependencyInput,
+): Promise<MutationResult> {
+  const { orgSlug, teamSlug, taskId, subtaskId, dependsOnSubtaskId } = input;
+
+  if (
+    orgSlug.length === 0 ||
+    teamSlug.length === 0 ||
+    taskId.length === 0 ||
+    subtaskId.length === 0 ||
+    dependsOnSubtaskId.length === 0
+  ) {
+    return { ok: false, message: 'No pudimos identificar la dependencia.' };
+  }
+
+  try {
+    const result = await authFetch(`${subtaskItemPath(input)}/dependencies`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dependsOnSubtaskId }),
+    });
+
+    if (!result.ok) {
+      return {
+        ok: false,
+        message:
+          result.reason === 'no-session'
+            ? 'Tu sesión expiró. Vuelve a iniciar sesión.'
+            : 'No pudimos conectar con el servidor. Intenta de nuevo.',
+      };
+    }
+
+    if (!result.response.ok) {
+      if (result.response.status === 400 || result.response.status === 409) {
+        const apiMessage = await readApiMessage(result.response);
+        return { ok: false, message: apiMessage ?? failureMessage(result.response.status) };
+      }
+
+      return { ok: false, message: failureMessage(result.response.status) };
+    }
+  } catch {
+    return { ok: false, message: 'No pudimos preparar la solicitud. Intenta de nuevo.' };
+  }
+
+  revalidate(orgSlug, teamSlug, taskId);
+  return { ok: true };
+}
+
+export async function removeSubtaskDependencyAction(
+  input: SubtaskDependencyInput,
+): Promise<MutationResult> {
+  const { orgSlug, teamSlug, taskId, subtaskId, dependsOnSubtaskId } = input;
+
+  if (
+    orgSlug.length === 0 ||
+    teamSlug.length === 0 ||
+    taskId.length === 0 ||
+    subtaskId.length === 0 ||
+    dependsOnSubtaskId.length === 0
+  ) {
+    return { ok: false, message: 'No pudimos identificar la dependencia.' };
+  }
+
+  try {
+    const result = await authFetch(
+      `${subtaskItemPath(input)}/dependencies/${encodeURIComponent(dependsOnSubtaskId)}`,
+      { method: 'DELETE' },
+    );
+
+    if (!result.ok) {
+      return {
+        ok: false,
+        message:
+          result.reason === 'no-session'
+            ? 'Tu sesión expiró. Vuelve a iniciar sesión.'
+            : 'No pudimos conectar con el servidor. Intenta de nuevo.',
+      };
+    }
+
+    if (!result.response.ok) {
+      return { ok: false, message: failureMessage(result.response.status) };
+    }
+  } catch {
+    return { ok: false, message: 'No pudimos preparar la solicitud. Intenta de nuevo.' };
+  }
+
+  revalidate(orgSlug, teamSlug, taskId);
   return { ok: true };
 }
