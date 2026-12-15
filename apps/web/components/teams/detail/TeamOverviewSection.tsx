@@ -11,6 +11,7 @@ import {
   IconUsers,
 } from '@tabler/icons-react';
 import type { Task, Team, TeamMemberWithUser } from '@cordel/types';
+import Link from 'next/link';
 
 import { Button } from '@components/ui/Button';
 import { Chip } from '@components/ui/Chip';
@@ -205,8 +206,13 @@ export function TeamOverviewSection({
               {recentTasks.map((task) => (
                 <li key={task.id} className="flex flex-col gap-1 py-2.5 first:pt-1 last:pb-0">
                   <div className="flex items-start justify-between gap-3">
-                    <p className="min-w-0 flex-1 truncate text-body-md text-primary">
-                      {task.title}
+                    <p className="min-w-0 flex-1 truncate text-body-md">
+                      <Link
+                        href={`/organizations/${encodeURIComponent(organizationSlug)}/teams/${encodeURIComponent(team.slug)}/tasks/${encodeURIComponent(task.id)}`}
+                        className="rounded-sm text-primary transition-colors hover:text-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                      >
+                        {task.title}
+                      </Link>
                     </p>
                     <Chip tone="neutral" className="shrink-0">
                       {TASK_STATUS_LABELS[task.status]}

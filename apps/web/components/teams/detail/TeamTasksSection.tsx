@@ -10,6 +10,7 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import type { Subtask, Task, TaskStatus, TeamMemberWithUser } from '@cordel/types';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, useState, useTransition } from 'react';
 
@@ -309,7 +310,14 @@ export function TeamTasksSection({
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-body-lg text-primary">{task.title}</h3>
+                    <h3 className="min-w-0 text-body-lg">
+                      <Link
+                        href={`/organizations/${encodeURIComponent(orgSlug)}/teams/${encodeURIComponent(teamSlug)}/tasks/${encodeURIComponent(task.id)}`}
+                        className="rounded-sm text-primary transition-colors hover:text-action focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                      >
+                        {task.title}
+                      </Link>
+                    </h3>
                     <span className={`text-label-sm ${PRIORITY_CLASSES[task.priority]}`}>
                       {PRIORITY_LABELS[task.priority]}
                     </span>
