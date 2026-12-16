@@ -2,12 +2,19 @@ import {
   IconActivity,
   IconLayoutGrid,
   IconMailForward,
+  IconSettings,
   IconUsers,
   IconUsersGroup,
   type Icon,
 } from '@tabler/icons-react';
 
-export type OrgSection = 'overview' | 'teams' | 'members' | 'invitations' | 'audit';
+export type OrgSection =
+  | 'overview'
+  | 'teams'
+  | 'members'
+  | 'invitations'
+  | 'audit'
+  | 'settings';
 
 export interface OrgNavItem {
   id: OrgSection;
@@ -22,6 +29,7 @@ export const ORG_NAV_ITEMS: readonly OrgNavItem[] = [
   { id: 'members', label: 'Miembros', icon: IconUsers, adminOnly: false },
   { id: 'invitations', label: 'Invitaciones', icon: IconMailForward, adminOnly: true },
   { id: 'audit', label: 'Actividad', icon: IconActivity, adminOnly: true },
+  { id: 'settings', label: 'Ajustes', icon: IconSettings, adminOnly: true },
 ];
 
 export function isValidOrgSection(

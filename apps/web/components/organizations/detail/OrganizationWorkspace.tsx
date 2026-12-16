@@ -21,6 +21,7 @@ import { CreateTeamModal } from './CreateTeamModal';
 import { InvitationsSection } from './InvitationsSection';
 import { InviteMemberModal } from './InviteMemberModal';
 import { MembersSection } from './MembersSection';
+import { OrganizationSettings } from './OrganizationSettings';
 import { OrgSidebar } from './OrgSidebar';
 import { OverviewSection } from './OverviewSection';
 import { TeamsSection } from './TeamsSection';
@@ -208,8 +209,11 @@ export function OrganizationWorkspace({ data, initialSection }: OrganizationWork
 
               {activeSection === 'members' ? (
                 <MembersSection
+                  organizationSlug={organization.slug}
+                  organizationName={organization.name}
                   members={members}
                   currentUserId={currentUserId}
+                  currentUserRole={currentUserRole}
                   canManage={canManage}
                   onOpenInvite={() => setIsInviteOpen(true)}
                 />
@@ -226,6 +230,15 @@ export function OrganizationWorkspace({ data, initialSection }: OrganizationWork
 
               {activeSection === 'audit' && canManage ? (
                 <AuditSection auditLogs={auditEntries} />
+              ) : null}
+
+              {activeSection === 'settings' && canManage ? (
+                <OrganizationSettings
+                  organization={organization}
+                  isOwner={currentUserRole === 'OWNER'}
+                  teamCount={teams.length}
+                  memberCount={members.length}
+                />
               ) : null}
             </div>
           </div>

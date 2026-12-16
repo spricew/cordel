@@ -1,8 +1,13 @@
 import {
   IconBuildingPlus,
+  IconCrown,
   IconMailCancel,
   IconMailForward,
   IconRefresh,
+  IconSettings,
+  IconTrash,
+  IconUserCog,
+  IconUserMinus,
   IconUserPlus,
   IconUsersPlus,
   type Icon,
@@ -23,6 +28,18 @@ export const AUDIT_EVENT_META: Record<AuditAction, AuditEventMeta> = {
     label: 'Organización creada',
     icon: IconBuildingPlus,
     tone: 'bg-secondary-container/70 text-secondary',
+    category: 'teams',
+  },
+  ORG_UPDATED: {
+    label: 'Organización actualizada',
+    icon: IconSettings,
+    tone: 'bg-secondary-container/70 text-secondary',
+    category: 'teams',
+  },
+  ORG_DELETED: {
+    label: 'Organización eliminada',
+    icon: IconTrash,
+    tone: 'bg-error-container text-on-error-container',
     category: 'teams',
   },
   TEAM_CREATED: {
@@ -55,6 +72,24 @@ export const AUDIT_EVENT_META: Record<AuditAction, AuditEventMeta> = {
     tone: 'bg-chip-in-review text-chip-in-review-text',
     category: 'members',
   },
+  MEMBER_ROLE_CHANGED: {
+    label: 'Rol de miembro actualizado',
+    icon: IconUserCog,
+    tone: 'bg-tertiary-fixed text-on-tertiary-fixed-variant',
+    category: 'members',
+  },
+  MEMBER_REMOVED: {
+    label: 'Miembro retirado',
+    icon: IconUserMinus,
+    tone: 'bg-surface-container-high text-muted',
+    category: 'members',
+  },
+  OWNERSHIP_TRANSFERRED: {
+    label: 'Propiedad transferida',
+    icon: IconCrown,
+    tone: 'bg-primary-fixed text-on-primary-fixed-variant',
+    category: 'members',
+  },
 };
 
 export function formatAuditDetail(entry: AuditLog): string | null {
@@ -77,6 +112,17 @@ export function formatAuditDetail(entry: AuditLog): string | null {
 
   if (metadata.role === 'OWNER' || metadata.role === 'ADMIN' || metadata.role === 'MEMBER') {
     parts.push(ROLE_LABELS[metadata.role as Role]);
+  }
+
+  if (
+    (metadata.from === 'OWNER' || metadata.from === 'ADMIN' || metadata.from === 'MEMBER') &&
+    (metadata.to === 'OWNER' || metadata.to === 'ADMIN' || metadata.to === 'MEMBER')
+  ) {
+    parts.push(`${ROLE_LABELS[metadata.from as Role]} → ${ROLE_LABELS[metadata.to as Role]}`);
+  }
+
+  if (typeof metadata.newOwnerEmail === 'string' && metadata.newOwnerEmail.trim() !== '') {
+    parts.push(metadata.newOwnerEmail);
   }
 
   return parts.length > 0 ? parts.join(' · ') : null;

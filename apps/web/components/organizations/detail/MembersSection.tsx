@@ -1,6 +1,6 @@
 'use client';
 
-import { IconMailForward, IconSearchOff } from '@tabler/icons-react';
+import { IconMailForward, IconSearchOff, IconUserCog } from '@tabler/icons-react';
 import type { MembershipWithUser, Role } from '@cordel/types';
 import { useMemo, useRef, useState } from 'react';
 
@@ -16,6 +16,8 @@ import {
   getInitials,
 } from '@/lib/organizations/presentation';
 
+import { ManageMemberModal } from './ManageMemberModal';
+
 type RoleFilter = 'all' | Role;
 
 const ROLE_FILTERS: readonly { id: RoleFilter; label: string }[] = [
@@ -26,20 +28,27 @@ const ROLE_FILTERS: readonly { id: RoleFilter; label: string }[] = [
 ];
 
 type MembersSectionProps = {
+  organizationSlug: string;
+  organizationName: string;
   members: MembershipWithUser[];
   currentUserId: string;
+  currentUserRole: Role;
   canManage: boolean;
   onOpenInvite: () => void;
 };
 
 export function MembersSection({
+  organizationSlug,
+  organizationName,
   members,
   currentUserId,
+  currentUserRole,
   canManage,
   onOpenInvite,
 }: MembersSectionProps) {
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
+  const [managedMember, setManagedMember] = useState<MembershipWithUser | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const filteredMembers = useMemo(() => {
@@ -146,13 +155,23 @@ export function MembersSection({
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-4 pl-13.5 sm:justify-end sm:pl-0">
+                  <div className="flex items-center justify-between gap-3 pl-13.5 sm:justify-end sm:pl-0">
                     <span className="text-data-sm text-text-subtle">
                       Desde el {formatShortDate(member.createdAt)}
                     </span>
                     <Chip tone={member.role === 'OWNER' ? 'active' : 'neutral'}>
                       {ROLE_LABELS[member.role]}
                     </Chip>
+                    {canManage && !isSelf && member.role !== 'OWNER' ? (
+                      <button
+                        type="button"
+                        aria-label={`Gestionar a ${member.user.name}`}
+                        onClick={() => setManagedMember(member)}
+                        className="grid size-8 cursor-pointer place-items-center rounded-full text-muted transition-colors hover:bg-hover-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+                      >
+                        <IconUserCog aria-hidden="true" className="size-4.5" stroke={1.75} />
+                      </button>
+                    ) : null}
                   </div>
                 </li>
               );
@@ -175,6 +194,16 @@ export function MembersSection({
           </Button>
         </div>
       )}
+
+      {managedMember !== null ? (
+        <ManageMemberModal
+          organizationSlug={organizationSlug}
+          organizationName={organizationName}
+          member={managedMember}
+          actorIsOwner={currentUserRole === 'OWNER'}
+          onClose={() => setManagedMember(null)}
+        />
+      ) : null}
     </div>
   );
 }

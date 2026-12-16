@@ -19,6 +19,18 @@ export interface CreateOrganizationState {
   fieldErrors?: CreateOrganizationFieldErrors;
 }
 
+export interface UpdateOrganizationFieldErrors {
+  name?: string;
+  slug?: string;
+}
+
+export interface UpdateOrganizationState {
+  status: 'idle' | 'success' | 'error';
+  message?: string;
+  fieldErrors?: UpdateOrganizationFieldErrors;
+  slug?: string;
+}
+
 export interface CreateTeamFieldErrors {
   name?: string;
   slug?: string;
