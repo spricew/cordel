@@ -228,11 +228,16 @@ export interface AcceptedInvitation extends Membership {
  * OWNER/ADMIN de la organización (`audit:read`). */
 export type AuditAction =
   | 'ORG_CREATED'
+  | 'ORG_UPDATED'
+  | 'ORG_DELETED'
   | 'TEAM_CREATED'
   | 'INVITATION_CREATED'
   | 'INVITATION_RESENT'
   | 'INVITATION_REVOKED'
-  | 'MEMBER_JOINED';
+  | 'MEMBER_JOINED'
+  | 'MEMBER_ROLE_CHANGED'
+  | 'MEMBER_REMOVED'
+  | 'OWNERSHIP_TRANSFERRED';
 
 export interface AuditLog {
   id: string;
