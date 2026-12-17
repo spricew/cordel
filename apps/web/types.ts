@@ -8,6 +8,16 @@ export interface RegisterActionState {
   message?: string;
 }
 
+export interface ForgotPasswordState {
+  status: 'idle' | 'success' | 'error';
+  message?: string;
+}
+
+export interface ResetPasswordState {
+  status: 'idle' | 'success' | 'error';
+  message?: string;
+}
+
 export interface CreateOrganizationFieldErrors {
   name?: string;
   slug?: string;

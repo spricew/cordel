@@ -1,8 +1,7 @@
 import { IconMail } from '@tabler/icons-react';
 import Link from 'next/link';
 
-import { Button } from '@components/ui/Button';
-import { PrimaryInput } from '@/components/ui/PrimaryInput';
+import { ForgotPasswordForm } from './ForgotPasswordForm';
 
 export default function ForgotPassword() {
   return (
@@ -20,20 +19,7 @@ export default function ForgotPassword() {
               </p>
             </header>
 
-            <form className="flex flex-col gap-y-space-sm">
-              <PrimaryInput
-                label="Correo electrónico"
-                type="email"
-                id="email"
-                placeholder="example@email.com"
-                autoComplete="email"
-                required
-              />
-
-              <Button type="submit" size="lg" fullWidth>
-                Enviar enlace
-              </Button>
-            </form>
+            <ForgotPasswordForm />
 
             <p className="text-body-sm text-center text-muted">
               ¿Recordaste tu contraseña?{' '}

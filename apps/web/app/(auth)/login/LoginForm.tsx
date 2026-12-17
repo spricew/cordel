@@ -11,9 +11,11 @@ const initialState: LoginActionState = {};
 
 export function LoginForm({
   justRegistered = false,
+  justReset = false,
   nextPath = '',
 }: {
   justRegistered?: boolean;
+  justReset?: boolean;
   nextPath?: string;
 }) {
   const [state, formAction, pending] = useActionState(loginAction, initialState);
@@ -59,6 +61,12 @@ export function LoginForm({
       {justRegistered && (
         <p aria-live="polite" className="text-body-sm text-muted">
           Cuenta creada. Inicia sesión.
+        </p>
+      )}
+
+      {justReset && (
+        <p aria-live="polite" className="text-body-sm text-muted">
+          Contraseña actualizada. Inicia sesión con tu nueva contraseña.
         </p>
       )}
 

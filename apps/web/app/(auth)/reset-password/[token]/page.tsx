@@ -1,6 +1,6 @@
-import { Button } from '@components/ui/Button';
-import { PrimaryInput } from '@/components/ui/PrimaryInput';
 import Link from 'next/link';
+
+import { ResetPasswordForm } from './ResetPasswordForm';
 
 export default async function ResetPassword({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -16,23 +16,7 @@ export default async function ResetPassword({ params }: { params: Promise<{ toke
               </p>
             </header>
 
-            <form className="flex flex-col gap-y-space-sm">
-              <PrimaryInput
-                label="Nueva contraseña"
-                type="password"
-                id="new-password"
-                placeholder="********"
-              />
-              <PrimaryInput
-                label="Confirmar contraseña"
-                type="password"
-                id="confirm-password"
-                placeholder="********"
-              />
-              <Button type="submit" size="lg" fullWidth>
-                Guardar contraseña
-              </Button>
-            </form>
+            <ResetPasswordForm token={token} />
 
             <Link
               href="/login"

@@ -3,7 +3,7 @@ import { sanitizeRedirectPath } from '@/lib/auth/redirect';
 import { LoginForm } from './LoginForm';
 
 export default async function Login({ searchParams }: PageProps<'/login'>) {
-  const { registered, next } = await searchParams;
+  const { registered, reset, next } = await searchParams;
   const rawNext = Array.isArray(next) ? next[0] : next;
   const nextPath = sanitizeRedirectPath(rawNext, '');
 
@@ -19,7 +19,11 @@ export default async function Login({ searchParams }: PageProps<'/login'>) {
               </p>
             </header>
 
-            <LoginForm justRegistered={registered === '1'} nextPath={nextPath} />
+            <LoginForm
+              justRegistered={registered === '1'}
+              justReset={reset === '1'}
+              nextPath={nextPath}
+            />
           </div>
         </div>
       </section>
