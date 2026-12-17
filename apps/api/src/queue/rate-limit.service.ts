@@ -5,9 +5,12 @@ import { REDIS_CONNECTION } from './queue.tokens.js';
 /* Rate limiting contra Redis (ventana fija con INCR + EXPIRE):
  * - Login: 5 fallos por email en 15 minutos → 429.
  * - Aceptar invitación: 10 fallos por usuario en 15 minutos → 429
- *   para impedir fuerza bruta o sondeo de tokens. */
+ *   para impedir fuerza bruta o sondeo de tokens.
+ * - Pedir recuperación de contraseña: 5 solicitudes por email en 15
+ *   minutos → 429, para no convertir el formulario en un cañón de correos. */
 const LOGIN_MAX_FAILURES = 5;
 const INVITE_ACCEPT_MAX_FAILURES = 10;
+const PASSWORD_RESET_MAX_REQUESTS = 5;
 const WINDOW_SECONDS = 15 * 60;
 
 @Injectable()
@@ -22,17 +25,22 @@ export class RateLimitService {
     return `rl:invite-accept:${userId}`;
   }
 
-  private async assertBelowLimit(key: string, maxFailures: number): Promise<void> {
+  private passwordResetKey(email: string): string {
+    return `rl:password-reset:${email.toLowerCase()}`;
+  }
+
+  private async assertBelowLimit(
+    key: string,
+    maxFailures: number,
+    message = 'Demasiados intentos fallidos. Espera unos minutos e intenta de nuevo.',
+  ): Promise<void> {
     const fails = await this.redis.get(key);
     if (fails !== null && Number(fails) >= maxFailures) {
-      throw new HttpException(
-        'Demasiados intentos fallidos. Espera unos minutos e intenta de nuevo.',
-        429,
-      );
+      throw new HttpException(message, 429);
     }
   }
 
-  private async incrementFailure(key: string): Promise<void> {
+  private async incrementCounter(key: string): Promise<void> {
     const fails = await this.redis.incr(key);
     if (fails === 1) {
       await this.redis.expire(key, WINDOW_SECONDS);
@@ -46,7 +54,7 @@ export class RateLimitService {
   }
 
   public async registerLoginFailure(email: string): Promise<void> {
-    await this.incrementFailure(this.loginKey(email));
+    await this.incrementCounter(this.loginKey(email));
   }
 
   public async registerLoginSuccess(email: string): Promise<void> {
@@ -58,10 +66,22 @@ export class RateLimitService {
   }
 
   public async registerInviteAcceptFailure(userId: string): Promise<void> {
-    await this.incrementFailure(this.inviteAcceptKey(userId));
+    await this.incrementCounter(this.inviteAcceptKey(userId));
   }
 
   public async registerInviteAcceptSuccess(userId: string): Promise<void> {
     await this.redis.del(this.inviteAcceptKey(userId));
+  }
+
+  public async allowPasswordResetRequest(email: string): Promise<void> {
+    await this.assertBelowLimit(
+      this.passwordResetKey(email),
+      PASSWORD_RESET_MAX_REQUESTS,
+      'Demasiadas solicitudes. Espera unos minutos e intenta de nuevo.',
+    );
+  }
+
+  public async registerPasswordResetRequest(email: string): Promise<void> {
+    await this.incrementCounter(this.passwordResetKey(email));
   }
 }

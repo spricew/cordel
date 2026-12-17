@@ -22,20 +22,35 @@ export class EmailProcessor implements OnModuleInit, OnModuleDestroy {
     this.worker = new Worker<EmailJob>(
       'emails',
       async (job: Job<EmailJob>): Promise<void> => {
-        if (job.data.kind !== 'invitation') {
-          throw new Error(`Trabajo de email desconocido: ${String(job.data.kind)}`);
+        switch (job.data.kind) {
+          case 'invitation':
+            await this.mailer.send(
+              job.data.to,
+              `Te invitaron a ${job.data.organizationName} en Cordel`,
+              `${job.data.inviterName} te invitó a la organización ` +
+                `"${job.data.organizationName}" de Cordel.\n\n` +
+                'Acepta la invitación con ESTE email desde este enlace:\n' +
+                `${job.data.acceptUrl}\n\n` +
+                'Si el enlace no funciona, pega este código en la aplicación:\n\n' +
+                `${job.data.token}\n\n` +
+                '(El código vence en 7 días.)',
+            );
+            return;
+          case 'password-reset':
+            await this.mailer.send(
+              job.data.to,
+              'Restablece tu contraseña de Cordel',
+              `Hola ${job.data.userName}:\n\n` +
+                'Recibimos una solicitud para restablecer la contraseña de tu cuenta.\n\n' +
+                'Abre este enlace para elegir una contraseña nueva:\n' +
+                `${job.data.resetUrl}\n\n` +
+                'El enlace vence en 1 hora y solo se puede usar una vez.\n' +
+                'Si no solicitaste este cambio, ignora este correo.',
+            );
+            return;
+          default:
+            throw new Error('Trabajo de email desconocido');
         }
-        await this.mailer.send(
-          job.data.to,
-          `Te invitaron a ${job.data.organizationName} en Cordel`,
-          `${job.data.inviterName} te invitó a la organización ` +
-            `"${job.data.organizationName}" de Cordel.\n\n` +
-            'Acepta la invitación con ESTE email desde este enlace:\n' +
-            `${job.data.acceptUrl}\n\n` +
-            'Si el enlace no funciona, pega este código en la aplicación:\n\n' +
-            `${job.data.token}\n\n` +
-            '(El código vence en 7 días.)',
-        );
       },
       { connection: this.redis },
     );

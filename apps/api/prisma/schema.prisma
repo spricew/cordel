@@ -28,6 +28,7 @@ model User {
     notifications      Notification[]
     invitationsSent    Invitation[]   @relation("InvitationsSent")
     auditActions       AuditLog[]
+    passwordResets     PasswordResetToken[]
 }
 
 enum Plan {
@@ -252,6 +253,21 @@ model Invitation {
     createdAt      DateTime     @default(now())
 
     @@index([organizationId, email])
+}
+
+// Recuperación de contraseña: el token del email se guarda hasheado y
+// caduca. Un token usado queda marcado con usedAt; al pedir uno nuevo se
+// invalidan los anteriores. Las sesiones se revocan al cambiar la clave.
+model PasswordResetToken {
+    id        String    @id @default(cuid())
+    userId    String
+    user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+    tokenHash String    @unique
+    expiresAt DateTime
+    usedAt    DateTime?
+    createdAt DateTime  @default(now())
+
+    @@index([userId, createdAt])
 }
 
 // Paso 10: auditoría de acciones sensibles. Un registro por acción de
