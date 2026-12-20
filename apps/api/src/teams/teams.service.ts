@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { EffectivePermissions, Role, Team, TeamMemberWithUser } from '@cordel/types';
+import { AttachmentsService } from '../attachments/attachments.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RolesService } from '../roles/roles.service.js';
@@ -37,6 +38,7 @@ export class TeamsService {
     private readonly prisma: PrismaService,
     private readonly roles: RolesService,
     private readonly audit: AuditService,
+    private readonly attachments: AttachmentsService,
   ) {}
 
   private async requireMembership(
@@ -185,6 +187,66 @@ export class TeamsService {
       data,
     });
     return this.toTeam(updated);
+  }
+
+  /* Borrado en cascada del equipo: se lleva tareas, subtareas,
+   * dependencias, comentarios, adjuntos, notificaciones del equipo y
+   * sus membresías. La organización y el resto de equipos quedan
+   * intactos. Los archivos del almacén se eliminan después. */
+  public async remove(orgSlug: string, teamSlug: string, actorId: string): Promise<void> {
+    const { organizationId } = await this.requireMembership(orgSlug, actorId);
+    const team = await this.requireTeam(organizationId, teamSlug);
+
+    const attachments = await this.prisma.attachment.findMany({
+      where: { organizationId, teamId: team.id },
+      select: { storageKey: true },
+    });
+
+    const taskCount = await this.prisma.task.count({
+      where: { organizationId, teamId: team.id },
+    });
+
+    await this.prisma.$transaction([
+      this.prisma.subtaskDependency.deleteMany({
+        where: {
+          OR: [
+            { subtask: { task: { organizationId, teamId: team.id } } },
+            { dependsOn: { task: { organizationId, teamId: team.id } } },
+          ],
+        },
+      }),
+      this.prisma.notification.deleteMany({
+        where: {
+          organizationId,
+          OR: [
+            { teamId: team.id },
+            { task: { teamId: team.id } },
+            { subtask: { task: { teamId: team.id } } },
+          ],
+        },
+      }),
+      this.prisma.comment.deleteMany({ where: { organizationId, teamId: team.id } }),
+      this.prisma.attachment.deleteMany({ where: { organizationId, teamId: team.id } }),
+      this.prisma.subtask.deleteMany({
+        where: { task: { organizationId, teamId: team.id } },
+      }),
+      this.prisma.task.deleteMany({ where: { organizationId, teamId: team.id } }),
+      this.prisma.teamMember.deleteMany({ where: { teamId: team.id } }),
+      this.prisma.team.delete({ where: { id: team.id } }),
+    ]);
+
+    await this.attachments.removeStoredFiles(
+      attachments.map((attachment) => attachment.storageKey),
+    );
+
+    void this.audit.record({
+      action: 'TEAM_DELETED',
+      actorId,
+      organizationId,
+      entityType: 'Team',
+      entityId: team.id,
+      metadata: { name: team.name, slug: team.slug, taskCount },
+    });
   }
 
   public async findMembers(

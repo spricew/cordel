@@ -61,6 +61,17 @@ export class TeamsController {
     return this.teams.update(slug, teamSlug, dto, user.id);
   }
 
+  @RequirePermission('team:delete', 'slug', 'teamSlug')
+  @Delete(':slug/teams/:teamSlug')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  public async remove(
+    @Param('slug') slug: string,
+    @Param('teamSlug') teamSlug: string,
+    @CurrentUser() user: UserSummary,
+  ): Promise<void> {
+    await this.teams.remove(slug, teamSlug, user.id);
+  }
+
   // GET /api/v1/organizations/:slug/teams/:teamSlug/members
   @Get(':slug/teams/:teamSlug/members')
   public findMembers(
