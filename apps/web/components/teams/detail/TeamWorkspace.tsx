@@ -25,6 +25,7 @@ import type { TeamDetailData } from '@/lib/teams/get-team-detail';
 
 import { AddTeamMemberModal } from './AddTeamMemberModal';
 import { CreateTaskModal } from './CreateTaskModal';
+import { DeleteTeamModal } from './DeleteTeamModal';
 import { EditTeamModal } from './EditTeamModal';
 import { TeamMembersSection } from './TeamMembersSection';
 import { TeamOverviewSection } from './TeamOverviewSection';
@@ -44,6 +45,7 @@ export function TeamWorkspace({ data, initialSection }: TeamWorkspaceProps) {
     teamRole,
     effectiveRole,
     canUpdateTeam,
+    canDeleteTeam,
     canManageMembers,
     canCreateTask,
     canUpdateTask,
@@ -61,10 +63,12 @@ export function TeamWorkspace({ data, initialSection }: TeamWorkspaceProps) {
   const [isCreateTaskOpen, setIsCreateTaskOpen] = useState(false);
   const [isAddMemberOpen, setIsAddMemberOpen] = useState(false);
   const [isEditTeamOpen, setIsEditTeamOpen] = useState(false);
+  const [isDeleteTeamOpen, setIsDeleteTeamOpen] = useState(false);
 
   const closeCreateTask = useCallback(() => setIsCreateTaskOpen(false), []);
   const closeAddMember = useCallback(() => setIsAddMemberOpen(false), []);
   const closeEditTeam = useCallback(() => setIsEditTeamOpen(false), []);
+  const closeDeleteTeam = useCallback(() => setIsDeleteTeamOpen(false), []);
 
   const accent = accentFor(team.slug);
   const taskCount = tasks?.length ?? 0;
@@ -231,9 +235,11 @@ export function TeamWorkspace({ data, initialSection }: TeamWorkspaceProps) {
                   tasksAccess={tasksAccess}
                   members={members}
                   canCreateTask={canCreateTask}
+                  canDeleteTeam={canDeleteTeam}
                   onOpenTasks={() => handleSectionChange('tasks')}
                   onOpenMembers={() => handleSectionChange('members')}
                   onOpenCreateTask={() => setIsCreateTaskOpen(true)}
+                  onOpenDeleteTeam={() => setIsDeleteTeamOpen(true)}
                 />
               ) : null}
 
@@ -292,6 +298,14 @@ export function TeamWorkspace({ data, initialSection }: TeamWorkspaceProps) {
 
       {isEditTeamOpen ? (
         <EditTeamModal orgSlug={organization.slug} team={team} onClose={closeEditTeam} />
+      ) : null}
+
+      {isDeleteTeamOpen ? (
+        <DeleteTeamModal
+          orgSlug={organization.slug}
+          team={team}
+          onClose={closeDeleteTeam}
+        />
       ) : null}
     </div>
   );

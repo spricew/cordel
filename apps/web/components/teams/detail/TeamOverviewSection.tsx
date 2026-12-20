@@ -8,6 +8,7 @@ import {
   IconClockHour4,
   IconLock,
   IconPlus,
+  IconTrash,
   IconUsers,
 } from '@tabler/icons-react';
 import type { Task, Team, TeamMemberWithUser } from '@cordel/types';
@@ -36,9 +37,11 @@ type TeamOverviewSectionProps = {
   tasksAccess: TeamTasksAccess;
   members: TeamMemberWithUser[];
   canCreateTask: boolean;
+  canDeleteTeam: boolean;
   onOpenTasks: () => void;
   onOpenMembers: () => void;
   onOpenCreateTask: () => void;
+  onOpenDeleteTeam: () => void;
 };
 
 type StatCardProps = {
@@ -72,9 +75,11 @@ export function TeamOverviewSection({
   tasksAccess,
   members,
   canCreateTask,
+  canDeleteTeam,
   onOpenTasks,
   onOpenMembers,
   onOpenCreateTask,
+  onOpenDeleteTeam,
 }: TeamOverviewSectionProps) {
   const accent = accentFor(team.slug);
   const taskList = tasks ?? [];
@@ -267,6 +272,39 @@ export function TeamOverviewSection({
           })}
         </ul>
       </section>
+
+      {canDeleteTeam ? (
+        <section className="rounded-lg border border-error/25 bg-error-container/25 p-space-lg">
+          <div className="flex items-start gap-3">
+            <span
+              aria-hidden="true"
+              className="grid size-10 shrink-0 place-items-center rounded-md bg-error-container text-on-error-container"
+            >
+              <IconAlertTriangle className="size-5" stroke={1.75} />
+            </span>
+            <div className="flex flex-col gap-1">
+              <h2 className="text-headline-sm text-error">Zona de peligro</h2>
+              <p className="max-w-xl text-body-sm text-muted">
+                Eliminar el equipo borra de forma permanente sus tareas, subtareas, comentarios y
+                adjuntos, y deja sin acceso a sus {members.length}{' '}
+                {members.length === 1 ? 'miembro' : 'miembros'}. La organización y el resto de
+                equipos no se modifican. No se puede deshacer.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 flex justify-end">
+            <Button
+              variant="secondary"
+              onClick={onOpenDeleteTeam}
+              className="border-error/30 bg-error-container/60 text-on-error-container hover:border-error/50 hover:bg-error-container"
+            >
+              <IconTrash aria-hidden="true" className="size-4" stroke={1.75} />
+              Eliminar equipo
+            </Button>
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

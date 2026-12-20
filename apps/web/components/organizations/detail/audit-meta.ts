@@ -48,6 +48,12 @@ export const AUDIT_EVENT_META: Record<AuditAction, AuditEventMeta> = {
     tone: 'bg-primary-fixed text-on-primary-fixed-variant',
     category: 'teams',
   },
+  TEAM_DELETED: {
+    label: 'Equipo eliminado',
+    icon: IconTrash,
+    tone: 'bg-error-container text-on-error-container',
+    category: 'teams',
+  },
   INVITATION_CREATED: {
     label: 'Invitación enviada',
     icon: IconMailForward,

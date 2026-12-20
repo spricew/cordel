@@ -32,6 +32,7 @@ export interface TeamDetailData {
   effectiveRole: Role;
   permissions: Permission[];
   canUpdateTeam: boolean;
+  canDeleteTeam: boolean;
   canManageMembers: boolean;
   canCreateTask: boolean;
   canUpdateTask: boolean;
@@ -182,6 +183,7 @@ export const getTeamDetail = cache(
         effectiveRole: permissions.effectiveRole,
         permissions: permissions.permissions,
         canUpdateTeam: permissions.permissions.includes('team:update'),
+        canDeleteTeam: permissions.permissions.includes('team:delete'),
         canManageMembers: permissions.permissions.includes('team:manage_members'),
         canCreateTask: permissions.permissions.includes('task:create'),
         canUpdateTask: permissions.permissions.includes('task:update'),
