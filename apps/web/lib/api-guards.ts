@@ -230,17 +230,23 @@ export function isInvitationList(value: unknown): value is Invitation[] {
   return Array.isArray(value) && value.every(isInvitation);
 }
 
-const AUDIT_ACTIONS: readonly AuditAction[] = [
-  'ORG_CREATED',
-  'TEAM_CREATED',
-  'INVITATION_CREATED',
-  'INVITATION_RESENT',
-  'INVITATION_REVOKED',
-  'MEMBER_JOINED',
-];
+const AUDIT_ACTIONS: Record<AuditAction, true> = {
+  ORG_CREATED: true,
+  ORG_UPDATED: true,
+  ORG_DELETED: true,
+  TEAM_CREATED: true,
+  TEAM_DELETED: true,
+  INVITATION_CREATED: true,
+  INVITATION_RESENT: true,
+  INVITATION_REVOKED: true,
+  MEMBER_JOINED: true,
+  MEMBER_ROLE_CHANGED: true,
+  MEMBER_REMOVED: true,
+  OWNERSHIP_TRANSFERRED: true,
+};
 
 export function isAuditAction(value: unknown): value is AuditAction {
-  return typeof value === 'string' && AUDIT_ACTIONS.includes(value as AuditAction);
+  return typeof value === 'string' && Object.prototype.hasOwnProperty.call(AUDIT_ACTIONS, value);
 }
 
 export function isAuditLog(value: unknown): value is AuditLog {
