@@ -2,6 +2,7 @@
 
 import {
   IconArrowRight,
+  IconArrowUpRight,
   IconCalendar,
   IconMailForward,
   IconPlus,
@@ -24,7 +25,7 @@ import {
   getInitials,
 } from '@/lib/organizations/presentation';
 
-import { AUDIT_EVENT_META, formatAuditDetail } from './audit-meta';
+import { AUDIT_EVENT_META, formatAuditDetail, getAuditLink } from './audit-meta';
 import type { OrgSection } from './types';
 
 type OverviewSectionProps = {
@@ -296,6 +297,7 @@ export function OverviewSection({
                     const meta = AUDIT_EVENT_META[entry.action];
                     const Icon = meta.icon;
                     const detail = formatAuditDetail(entry);
+                    const link = getAuditLink(entry, organizationSlug);
 
                     return (
                       <li key={entry.id} className="flex items-start gap-3">
@@ -310,7 +312,24 @@ export function OverviewSection({
                             <span className="font-medium">{entry.actor.name}</span> · {meta.label}
                           </p>
                           <p className="truncate text-data-sm text-muted">
-                            {detail ?? formatDateTime(entry.createdAt)}
+                            {link !== null ? (
+                              <Link
+                                href={link.href}
+                                className="inline-flex max-w-full items-center gap-1 rounded-sm transition-colors hover:text-primary"
+                              >
+                                <span className="truncate">
+                                  {detail ?? formatDateTime(entry.createdAt)}
+                                </span>
+                                <IconArrowUpRight
+                                  aria-hidden="true"
+                                  className="size-3.5 shrink-0"
+                                  stroke={1.75}
+                                />
+                                <span className="sr-only"> ({link.label})</span>
+                              </Link>
+                            ) : (
+                              (detail ?? formatDateTime(entry.createdAt))
+                            )}
                           </p>
                         </div>
                       </li>

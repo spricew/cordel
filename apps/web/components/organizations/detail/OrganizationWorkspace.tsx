@@ -229,7 +229,7 @@ export function OrganizationWorkspace({ data, initialSection }: OrganizationWork
               ) : null}
 
               {activeSection === 'audit' && canManage ? (
-                <AuditSection auditLogs={auditEntries} />
+                <AuditSection organizationSlug={organization.slug} auditLogs={auditEntries} />
               ) : null}
 
               {activeSection === 'settings' && canManage ? (

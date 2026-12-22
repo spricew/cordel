@@ -1,24 +1,38 @@
 'use client';
 
-import { IconActivity, IconFilterOff } from '@tabler/icons-react';
+import { IconActivity, IconArrowUpRight, IconFilterOff } from '@tabler/icons-react';
 import type { AuditLog } from '@cordel/types';
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 
 import { Button } from '@components/ui/Button';
 
 import { formatDateTime } from '@/lib/organizations/presentation';
 
-import { AUDIT_EVENT_META, formatAuditDetail } from './audit-meta';
+import {
+  AUDIT_EVENT_META,
+  formatAuditDetail,
+  getAuditLink,
+  type AuditCategory,
+} from './audit-meta';
 
-type AuditFilter = 'all' | 'teams' | 'members';
+type AuditFilter = 'all' | AuditCategory;
 
 const AUDIT_FILTERS: readonly { id: AuditFilter; label: string }[] = [
   { id: 'all', label: 'Toda la actividad' },
-  { id: 'teams', label: 'Organización y equipos' },
+  { id: 'organization', label: 'Organización y equipos' },
   { id: 'members', label: 'Miembros e invitaciones' },
+  { id: 'tasks', label: 'Tareas y subtareas' },
+  { id: 'collaboration', label: 'Comentarios y adjuntos' },
 ];
 
-export function AuditSection({ auditLogs }: { auditLogs: AuditLog[] }) {
+export function AuditSection({
+  organizationSlug,
+  auditLogs,
+}: {
+  organizationSlug: string;
+  auditLogs: AuditLog[];
+}) {
   const [filter, setFilter] = useState<AuditFilter>('all');
 
   const filteredLogs = useMemo(() => {
@@ -38,7 +52,7 @@ export function AuditSection({ auditLogs }: { auditLogs: AuditLog[] }) {
         <div role="status" className="mt-4 flex max-w-md flex-col gap-1.5">
           <h2 className="text-headline-md text-primary">Aún no hay actividad registrada</h2>
           <p className="text-body-md text-muted">
-            Las acciones sensibles como creación de equipos, invitaciones e incorporaciones quedarán
+            Las acciones sobre la organización, equipos, tareas, comentarios y adjuntos quedarán
             registradas aquí.
           </p>
         </div>
@@ -84,6 +98,7 @@ export function AuditSection({ auditLogs }: { auditLogs: AuditLog[] }) {
               const meta = AUDIT_EVENT_META[entry.action];
               const Icon = meta.icon;
               const detail = formatAuditDetail(entry);
+              const link = getAuditLink(entry, organizationSlug);
 
               return (
                 <li
@@ -102,7 +117,22 @@ export function AuditSection({ auditLogs }: { auditLogs: AuditLog[] }) {
                         <span className="font-medium">{entry.actor.name}</span> · {meta.label}
                       </p>
                       <p className="truncate text-data-sm text-muted">
-                        {detail ?? entry.actor.email}
+                        {link !== null ? (
+                          <Link
+                            href={link.href}
+                            className="inline-flex max-w-full items-center gap-1 rounded-sm transition-colors hover:text-primary"
+                          >
+                            <span className="truncate">{detail ?? link.label}</span>
+                            <IconArrowUpRight
+                              aria-hidden="true"
+                              className="size-3.5 shrink-0"
+                              stroke={1.75}
+                            />
+                            <span className="sr-only"> ({link.label})</span>
+                          </Link>
+                        ) : (
+                          (detail ?? entry.actor.email)
+                        )}
                       </p>
                     </div>
                   </div>
