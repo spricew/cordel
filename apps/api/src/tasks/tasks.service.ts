@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type { CreateTaskDto } from './dto/create-task.dto.js';
 import type { UpdateTaskDto } from './dto/update-task.dto.js';
@@ -21,6 +22,7 @@ export class TasksService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly attachments: AttachmentsService,
+    private readonly audit: AuditService,
   ) {}
 
   private toTask(task: {
@@ -57,7 +59,7 @@ export class TasksService {
   public async resolveTeam(
     orgSlug: string,
     teamSlug: string,
-  ): Promise<{ organizationId: string; teamId: string }> {
+  ): Promise<{ organizationId: string; teamId: string; teamSlug: string }> {
     const organization = await this.prisma.organization.findUnique({
       where: { slug: orgSlug },
     });
@@ -71,7 +73,7 @@ export class TasksService {
     if (team === null) {
       throw new NotFoundException('Equipo no encontrado');
     }
-    return { organizationId: organization.id, teamId: team.id };
+    return { organizationId: organization.id, teamId: team.id, teamSlug: team.slug };
   }
 
   // Aislamiento de organization: ver que una org existe exige ser
@@ -111,13 +113,26 @@ export class TasksService {
     }
   }
 
+  private async findAssigneeSummary(
+    assigneeId: string,
+  ): Promise<{ name: string; email: string } | null> {
+    return this.prisma.user.findUnique({
+      where: { id: assigneeId },
+      select: { name: true, email: true },
+    });
+  }
+
   public async create(
     orgSlug: string,
     teamSlug: string,
     userId: string,
     dto: CreateTaskDto,
   ): Promise<Task> {
-    const { organizationId, teamId } = await this.resolveTeam(orgSlug, teamSlug);
+    const {
+      organizationId,
+      teamId,
+      teamSlug: resolvedTeamSlug,
+    } = await this.resolveTeam(orgSlug, teamSlug);
     await this.assertAssigneeIsTeamMember(teamId, dto.assigneeId);
 
     const task = await this.prisma.task.create({
@@ -147,6 +162,38 @@ export class TasksService {
         body: task.title,
         taskId: task.id,
         subtaskId: null,
+      });
+    }
+
+    void this.audit.record({
+      action: 'TASK_CREATED',
+      actorId: userId,
+      organizationId,
+      entityType: 'Task',
+      entityId: task.id,
+      metadata: {
+        title: task.title,
+        teamSlug: resolvedTeamSlug,
+        status: task.status,
+        priority: task.priority,
+        assigneeId: task.assigneeId,
+      },
+    });
+    if (dto.assigneeId !== undefined && dto.assigneeId !== null) {
+      const assignee = await this.findAssigneeSummary(dto.assigneeId);
+      void this.audit.record({
+        action: 'TASK_ASSIGNED',
+        actorId: userId,
+        organizationId,
+        entityType: 'Task',
+        entityId: task.id,
+        metadata: {
+          title: task.title,
+          teamSlug: resolvedTeamSlug,
+          assigneeId: dto.assigneeId,
+          assigneeName: assignee?.name,
+          assigneeEmail: assignee?.email,
+        },
       });
     }
     return this.toTask(task);
@@ -207,9 +254,30 @@ export class TasksService {
     // Escrituras por matriz de roles (guard task:update); la
     // membresía de equipo no se exige para escribir — solo para leer.
     await this.assertOrgMembership(orgSlug, userId);
-    const { organizationId, teamId } = await this.resolveTeam(orgSlug, teamSlug);
+    const {
+      organizationId,
+      teamId,
+      teamSlug: resolvedTeamSlug,
+    } = await this.resolveTeam(orgSlug, teamSlug);
     await this.assertAssigneeIsTeamMember(teamId, dto.assigneeId);
     const previous = await this.findTeamTask(organizationId, teamId, taskId); // 404 si no existe en este equipo
+
+    const changedFields: string[] = [];
+    if (dto.title !== undefined && dto.title !== previous.title) changedFields.push('title');
+    if (dto.description !== undefined && dto.description !== previous.description) {
+      changedFields.push('description');
+    }
+    if (dto.assigneeId !== undefined && dto.assigneeId !== previous.assigneeId) {
+      changedFields.push('assigneeId');
+    }
+    if (dto.status !== undefined && dto.status !== previous.status) changedFields.push('status');
+    if (dto.priority !== undefined && dto.priority !== previous.priority) {
+      changedFields.push('priority');
+    }
+    if (dto.dueDate !== undefined) {
+      const nextDueDate = dto.dueDate === null ? null : new Date(dto.dueDate).toISOString();
+      if (nextDueDate !== previous.dueDate) changedFields.push('dueDate');
+    }
 
     const data: {
       title?: string;
@@ -252,6 +320,42 @@ export class TasksService {
         subtaskId: null,
       });
     }
+
+    if (changedFields.length > 0) {
+      void this.audit.record({
+        action: 'TASK_UPDATED',
+        actorId: userId,
+        organizationId,
+        entityType: 'Task',
+        entityId: task.id,
+        metadata: {
+          title: task.title,
+          teamSlug: resolvedTeamSlug,
+          changedFields,
+        },
+      });
+    }
+    if (
+      dto.assigneeId !== undefined &&
+      task.assigneeId !== previous.assigneeId &&
+      task.assigneeId !== null
+    ) {
+      const assignee = await this.findAssigneeSummary(task.assigneeId);
+      void this.audit.record({
+        action: 'TASK_ASSIGNED',
+        actorId: userId,
+        organizationId,
+        entityType: 'Task',
+        entityId: task.id,
+        metadata: {
+          title: task.title,
+          teamSlug: resolvedTeamSlug,
+          assigneeId: task.assigneeId,
+          assigneeName: assignee?.name,
+          assigneeEmail: assignee?.email,
+        },
+      });
+    }
     return this.toTask(task);
   }
 
@@ -263,8 +367,12 @@ export class TasksService {
   ): Promise<void> {
     // Escritura por matriz de roles (guard task:delete).
     await this.assertOrgMembership(orgSlug, userId);
-    const { organizationId, teamId } = await this.resolveTeam(orgSlug, teamSlug);
-    await this.findTeamTask(organizationId, teamId, taskId);
+    const {
+      organizationId,
+      teamId,
+      teamSlug: resolvedTeamSlug,
+    } = await this.resolveTeam(orgSlug, teamSlug);
+    const task = await this.findTeamTask(organizationId, teamId, taskId);
 
     // Los adjuntos y comentarios cuelgan con FK opcional (SetNull): si
     // no se borran aquí quedarían huérfanos, sin tarea ni subtarea. Se
@@ -297,5 +405,14 @@ export class TasksService {
     await this.attachments.removeStoredFiles(
       attachments.map((attachment) => attachment.storageKey),
     );
+
+    void this.audit.record({
+      action: 'TASK_DELETED',
+      actorId: userId,
+      organizationId,
+      entityType: 'Task',
+      entityId: taskId,
+      metadata: { title: task.title, teamSlug: resolvedTeamSlug },
+    });
   }
 }

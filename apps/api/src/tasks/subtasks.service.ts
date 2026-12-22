@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AttachmentsService } from '../attachments/attachments.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import type { CreateSubtaskDto } from './dto/create-subtask.dto.js';
 import type { UpdateSubtaskDto } from './dto/update-subtask.dto.js';
@@ -26,6 +27,7 @@ export class SubtasksService {
     private readonly prisma: PrismaService,
     private readonly notifications: NotificationsService,
     private readonly attachments: AttachmentsService,
+    private readonly audit: AuditService,
   ) {}
 
   private toSubtask(subtask: {
@@ -73,7 +75,7 @@ export class SubtasksService {
   private async resolveTeam(
     orgSlug: string,
     teamSlug: string,
-  ): Promise<{ organizationId: string; teamId: string }> {
+  ): Promise<{ organizationId: string; teamId: string; teamSlug: string }> {
     const organization = await this.prisma.organization.findUnique({
       where: { slug: orgSlug },
     });
@@ -86,7 +88,7 @@ export class SubtasksService {
     if (team === null) {
       throw new NotFoundException('Equipo no encontrado');
     }
-    return { organizationId: organization.id, teamId: team.id };
+    return { organizationId: organization.id, teamId: team.id, teamSlug: team.slug };
   }
 
   // Aislamiento estricto por equipo (ADR 002): leer subtareas exige
@@ -104,10 +106,10 @@ export class SubtasksService {
     organizationId: string,
     teamId: string,
     taskId: string,
-  ): Promise<{ id: string; assigneeId: string | null }> {
+  ): Promise<{ id: string; title: string; assigneeId: string | null }> {
     const task = await this.prisma.task.findFirst({
       where: { id: taskId, teamId, organizationId },
-      select: { id: true, assigneeId: true },
+      select: { id: true, title: true, assigneeId: true },
     });
     if (task === null) {
       throw new NotFoundException('Tarea no encontrada');
@@ -145,7 +147,11 @@ export class SubtasksService {
     taskId: string,
     dto: CreateSubtaskDto,
   ): Promise<Subtask> {
-    const { organizationId, teamId } = await this.resolveTeam(orgSlug, teamSlug);
+    const {
+      organizationId,
+      teamId,
+      teamSlug: resolvedTeamSlug,
+    } = await this.resolveTeam(orgSlug, teamSlug);
     const task = await this.findTeamTask(organizationId, teamId, taskId); // 404
 
     // Regla de bloqueo: crear directamente en BLOCKED exige motivo.
@@ -171,6 +177,20 @@ export class SubtasksService {
         blockedReason: dto.blockedReason,
         blockedAt: dto.status === 'BLOCKED' ? new Date() : undefined,
         position: (last._max.position ?? -1) + 1,
+      },
+    });
+    void this.audit.record({
+      action: 'SUBTASK_CREATED',
+      actorId: userId,
+      organizationId,
+      entityType: 'Subtask',
+      entityId: subtask.id,
+      metadata: {
+        title: subtask.title,
+        taskId: task.id,
+        taskTitle: task.title,
+        teamSlug: resolvedTeamSlug,
+        status: subtask.status,
       },
     });
     return this.toSubtask(subtask);
@@ -214,9 +234,30 @@ export class SubtasksService {
   ): Promise<Subtask> {
     // Escritura: guard por matriz/condicional; aquí los datos y reglas.
     await this.assertOrgMembership(orgSlug, userId);
-    const { organizationId, teamId } = await this.resolveTeam(orgSlug, teamSlug);
+    const {
+      organizationId,
+      teamId,
+      teamSlug: resolvedTeamSlug,
+    } = await this.resolveTeam(orgSlug, teamSlug);
     const task = await this.findTeamTask(organizationId, teamId, taskId);
     const current = await this.findTeamSubtask(task.id, subtaskId);
+
+    const changedFields: string[] = [];
+    if (dto.title !== undefined && dto.title !== current.title) changedFields.push('title');
+    if (dto.description !== undefined && dto.description !== current.description) {
+      changedFields.push('description');
+    }
+    if (dto.priority !== undefined && dto.priority !== current.priority) {
+      changedFields.push('priority');
+    }
+    if (dto.dueDate !== undefined) {
+      const nextDueDate = dto.dueDate === null ? null : new Date(dto.dueDate).toISOString();
+      if (nextDueDate !== current.dueDate) changedFields.push('dueDate');
+    }
+    if (dto.status !== undefined && dto.status !== current.status) changedFields.push('status');
+    if (dto.blockedReason !== undefined && dto.blockedReason !== current.blockedReason) {
+      changedFields.push('blockedReason');
+    }
 
     const data: {
       title?: string;
@@ -311,6 +352,52 @@ export class SubtasksService {
         subtaskId: subtask.id,
       });
     }
+
+    const auditBase = {
+      actorId: userId,
+      organizationId,
+      entityType: 'Subtask',
+      entityId: subtask.id,
+    };
+    if (changedFields.length > 0) {
+      void this.audit.record({
+        ...auditBase,
+        action: 'SUBTASK_UPDATED',
+        metadata: {
+          title: subtask.title,
+          taskId: task.id,
+          taskTitle: task.title,
+          teamSlug: resolvedTeamSlug,
+          changedFields,
+        },
+      });
+    }
+    if (wasBlocked) {
+      void this.audit.record({
+        ...auditBase,
+        action: 'SUBTASK_BLOCKED',
+        metadata: {
+          title: subtask.title,
+          taskId: task.id,
+          taskTitle: task.title,
+          teamSlug: resolvedTeamSlug,
+          blockedReason: subtask.blockedReason,
+        },
+      });
+    }
+    if (wasUnblocked) {
+      void this.audit.record({
+        ...auditBase,
+        action: 'SUBTASK_UNBLOCKED',
+        metadata: {
+          title: subtask.title,
+          taskId: task.id,
+          taskTitle: task.title,
+          teamSlug: resolvedTeamSlug,
+          status: subtask.status,
+        },
+      });
+    }
     return this.toSubtask(subtask);
   }
 
@@ -323,9 +410,13 @@ export class SubtasksService {
   ): Promise<void> {
     // Escritura: guard por matriz/condicional (subtask:update rule).
     await this.assertOrgMembership(orgSlug, userId);
-    const { organizationId, teamId } = await this.resolveTeam(orgSlug, teamSlug);
+    const {
+      organizationId,
+      teamId,
+      teamSlug: resolvedTeamSlug,
+    } = await this.resolveTeam(orgSlug, teamSlug);
     const task = await this.findTeamTask(organizationId, teamId, taskId);
-    await this.findTeamSubtask(task.id, subtaskId);
+    const subtask = await this.findTeamSubtask(task.id, subtaskId);
 
     // Las dependencias son FK restrictivas y los comentarios/adjuntos
     // van con SetNull: sin borrarlos aquí quedarían huérfanos. Se
@@ -348,6 +439,20 @@ export class SubtasksService {
     await this.attachments.removeStoredFiles(
       attachments.map((attachment) => attachment.storageKey),
     );
+
+    void this.audit.record({
+      action: 'SUBTASK_DELETED',
+      actorId: userId,
+      organizationId,
+      entityType: 'Subtask',
+      entityId: subtaskId,
+      metadata: {
+        title: subtask.title,
+        taskId: task.id,
+        taskTitle: task.title,
+        teamSlug: resolvedTeamSlug,
+      },
+    });
   }
 
   public async addDependency(

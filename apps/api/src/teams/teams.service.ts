@@ -186,6 +186,19 @@ export class TeamsService {
       where: { id: team.id },
       data,
     });
+    void this.audit.record({
+      action: 'TEAM_UPDATED',
+      actorId: userId,
+      organizationId,
+      entityType: 'Team',
+      entityId: team.id,
+      metadata: {
+        name: updated.name,
+        slug: updated.slug,
+        previousName: team.name,
+        previousDescription: team.description,
+      },
+    });
     return this.toTeam(updated);
   }
 
@@ -286,6 +299,20 @@ export class TeamsService {
       data: { teamId: team.id, userId: dto.userId, role: dto.role },
       include: { user: true },
     });
+    void this.audit.record({
+      action: 'TEAM_MEMBER_ADDED',
+      actorId,
+      organizationId,
+      entityType: 'TeamMember',
+      entityId: `${team.id}:${created.userId}`,
+      metadata: {
+        name: team.name,
+        slug: team.slug,
+        memberName: created.user.name,
+        email: created.user.email,
+        role: created.role,
+      },
+    });
     return this.toTeamMember(created);
   }
 
@@ -309,11 +336,28 @@ export class TeamsService {
     if (member.role === 'OWNER') {
       throw new ConflictException('No puedes cambiar el rol del propietario del equipo');
     }
+    if (member.role === dto.role) {
+      return this.toTeamMember(member);
+    }
 
     const updated = await this.prisma.teamMember.update({
       where: { teamId_userId: { teamId: team.id, userId: memberUserId } },
       data: { role: dto.role },
       include: { user: true },
+    });
+    void this.audit.record({
+      action: 'TEAM_MEMBER_ROLE_CHANGED',
+      actorId,
+      organizationId,
+      entityType: 'TeamMember',
+      entityId: `${team.id}:${memberUserId}`,
+      metadata: {
+        name: team.name,
+        slug: team.slug,
+        email: member.user.email,
+        from: member.role,
+        to: dto.role,
+      },
     });
     return this.toTeamMember(updated);
   }
@@ -329,6 +373,7 @@ export class TeamsService {
 
     const member = await this.prisma.teamMember.findFirst({
       where: { teamId: team.id, userId: memberUserId },
+      include: { user: true },
     });
     if (member === null) {
       throw new NotFoundException('Miembro del equipo no encontrado');
@@ -348,6 +393,20 @@ export class TeamsService {
         where: { teamId_userId: { teamId: team.id, userId: memberUserId } },
       }),
     ]);
+
+    void this.audit.record({
+      action: 'TEAM_MEMBER_REMOVED',
+      actorId,
+      organizationId,
+      entityType: 'TeamMember',
+      entityId: `${team.id}:${memberUserId}`,
+      metadata: {
+        name: team.name,
+        slug: team.slug,
+        email: member.user.email,
+        role: member.role,
+      },
+    });
   }
 
   public async myEffectivePermissions(

@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { AuditService } from '../audit/audit.service.js';
 import type { CreateAttachmentDto } from './dto/create-attachment.dto.js';
 import type { Attachment } from '@cordel/types';
 
@@ -36,6 +37,7 @@ export class AttachmentsService {
   public constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    private readonly audit: AuditService,
   ) {}
 
   private toAttachment(row: {
@@ -87,7 +89,7 @@ export class AttachmentsService {
   private async resolveTeam(
     orgSlug: string,
     teamSlug: string,
-  ): Promise<{ organizationId: string; teamId: string }> {
+  ): Promise<{ organizationId: string; teamId: string; teamSlug: string }> {
     const organization = await this.prisma.organization.findUnique({
       where: { slug: orgSlug },
     });
@@ -100,7 +102,7 @@ export class AttachmentsService {
     if (team === null) {
       throw new NotFoundException('Equipo no encontrado');
     }
-    return { organizationId: organization.id, teamId: team.id };
+    return { organizationId: organization.id, teamId: team.id, teamSlug: team.slug };
   }
 
   private async assertTeamMember(teamId: string, userId: string): Promise<void> {
@@ -116,21 +118,25 @@ export class AttachmentsService {
     orgSlug: string,
     teamSlug: string,
     userId: string,
-  ): Promise<{ organizationId: string; teamId: string }> {
+  ): Promise<{ organizationId: string; teamId: string; teamSlug: string }> {
     await this.assertOrgMembership(orgSlug, userId);
-    const { organizationId, teamId } = await this.resolveTeam(orgSlug, teamSlug);
+    const {
+      organizationId,
+      teamId,
+      teamSlug: resolvedTeamSlug,
+    } = await this.resolveTeam(orgSlug, teamSlug);
     await this.assertTeamMember(teamId, userId);
-    return { organizationId, teamId };
+    return { organizationId, teamId, teamSlug: resolvedTeamSlug };
   }
 
   private async findTeamTask(
     organizationId: string,
     teamId: string,
     taskId: string,
-  ): Promise<{ id: string }> {
+  ): Promise<{ id: string; title: string }> {
     const task = await this.prisma.task.findFirst({
       where: { id: taskId, teamId, organizationId },
-      select: { id: true },
+      select: { id: true, title: true },
     });
     if (task === null) {
       throw new NotFoundException('Tarea no encontrada');
@@ -138,10 +144,13 @@ export class AttachmentsService {
     return task;
   }
 
-  private async findTeamSubtask(taskId: string, subtaskId: string): Promise<{ id: string }> {
+  private async findTeamSubtask(
+    taskId: string,
+    subtaskId: string,
+  ): Promise<{ id: string; title: string }> {
     const subtask = await this.prisma.subtask.findFirst({
       where: { id: subtaskId, taskId },
-      select: { id: true },
+      select: { id: true, title: true },
     });
     if (subtask === null) {
       throw new NotFoundException('Subtarea no encontrada');
@@ -166,13 +175,31 @@ export class AttachmentsService {
     teamId: string,
     taskId: string,
     subtaskId: string | undefined,
-  ): Promise<{ taskId: string | null; subtaskId: string | null }> {
+  ): Promise<{
+    taskId: string | null;
+    subtaskId: string | null;
+    parentTaskId: string;
+    taskTitle: string;
+    subtaskTitle: string | null;
+  }> {
     const task = await this.findTeamTask(organizationId, teamId, taskId);
     if (subtaskId === undefined) {
-      return { taskId: task.id, subtaskId: null };
+      return {
+        taskId: task.id,
+        subtaskId: null,
+        parentTaskId: task.id,
+        taskTitle: task.title,
+        subtaskTitle: null,
+      };
     }
     const subtask = await this.findTeamSubtask(task.id, subtaskId);
-    return { taskId: null, subtaskId: subtask.id };
+    return {
+      taskId: null,
+      subtaskId: subtask.id,
+      parentTaskId: task.id,
+      taskTitle: task.title,
+      subtaskTitle: subtask.title,
+    };
   }
 
   public async create(
@@ -184,7 +211,11 @@ export class AttachmentsService {
     dto: CreateAttachmentDto,
   ): Promise<Attachment> {
     // Subir exige ser TeamMember; el rol no interviene.
-    const { organizationId, teamId } = await this.assertOrgTeamMember(orgSlug, teamSlug, userId);
+    const {
+      organizationId,
+      teamId,
+      teamSlug: resolvedTeamSlug,
+    } = await this.assertOrgTeamMember(orgSlug, teamSlug, userId);
     const level = await this.resolveLevel(organizationId, teamId, taskId, subtaskId);
 
     // El tamaño real se calcula delcontenido decodificado: no se le
@@ -221,6 +252,22 @@ export class AttachmentsService {
           mimeType: dto.mimeType,
           sizeBytes: bytes.length,
           uploadedById: userId,
+        },
+      });
+      void this.audit.record({
+        action: 'ATTACHMENT_CREATED',
+        actorId: userId,
+        organizationId,
+        entityType: 'Attachment',
+        entityId: row.id,
+        metadata: {
+          fileName: row.fileName,
+          sizeBytes: row.sizeBytes,
+          taskId: level.parentTaskId,
+          taskTitle: level.taskTitle,
+          subtaskId: level.subtaskId,
+          subtaskTitle: level.subtaskTitle,
+          teamSlug: resolvedTeamSlug,
         },
       });
       return this.toAttachment(row);
@@ -293,8 +340,12 @@ export class AttachmentsService {
     taskId: string,
     attachmentId: string,
   ): Promise<void> {
-    const { organizationId, teamId } = await this.assertOrgTeamMember(orgSlug, teamSlug, userId);
-    await this.findTeamTask(organizationId, teamId, taskId);
+    const {
+      organizationId,
+      teamId,
+      teamSlug: resolvedTeamSlug,
+    } = await this.assertOrgTeamMember(orgSlug, teamSlug, userId);
+    const task = await this.findTeamTask(organizationId, teamId, taskId);
     const attachment = await this.findTaskAttachment(taskId, attachmentId);
     if (attachment.uploadedById !== userId) {
       throw new ForbiddenException('Solo quien subió el archivo puede eliminarlo');
@@ -302,5 +353,19 @@ export class AttachmentsService {
 
     await this.prisma.attachment.delete({ where: { id: attachmentId } });
     await unlink(path.join(this.storageDir(), attachment.storageKey)).catch(() => undefined);
+    void this.audit.record({
+      action: 'ATTACHMENT_DELETED',
+      actorId: userId,
+      organizationId,
+      entityType: 'Attachment',
+      entityId: attachmentId,
+      metadata: {
+        fileName: attachment.fileName,
+        taskId: task.id,
+        taskTitle: task.title,
+        subtaskId: attachment.subtaskId,
+        teamSlug: resolvedTeamSlug,
+      },
+    });
   }
 }
