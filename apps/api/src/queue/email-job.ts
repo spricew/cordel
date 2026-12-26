@@ -17,4 +17,11 @@ export type EmailJob =
       userName: string;
       token: string;
       resetUrl: string;
+    }
+  | {
+      kind: 'email-verification';
+      to: string;
+      userName: string;
+      token: string;
+      verifyUrl: string;
     };

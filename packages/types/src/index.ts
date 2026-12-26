@@ -39,6 +39,13 @@ export interface UserSummary {
   name: string;
 }
 
+/* # Perfil de la cuenta autenticada. */
+/* * Extiende la vista reducida con el estado de verificación del correo,
+ * que la UI usa para mostrar el aviso y el estado en ajustes. */
+export interface AccountProfile extends UserSummary {
+  emailVerifiedAt: ISODateString | null;
+}
+
 /* # Organización. El tenant: unidad de aislamiento y facturación. */
 export interface Organization {
   id: string;

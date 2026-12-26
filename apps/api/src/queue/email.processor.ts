@@ -48,6 +48,18 @@ export class EmailProcessor implements OnModuleInit, OnModuleDestroy {
                 'Si no solicitaste este cambio, ignora este correo.',
             );
             return;
+          case 'email-verification':
+            await this.mailer.send(
+              job.data.to,
+              'Confirma tu correo en Cordel',
+              `Hola ${job.data.userName}:\n\n` +
+                'Gracias por crear tu cuenta en Cordel.\n\n' +
+                'Abre este enlace para confirmar tu correo electrónico:\n' +
+                `${job.data.verifyUrl}\n\n` +
+                'El enlace vence en 24 horas y solo se puede usar una vez.\n' +
+                'Si no creaste esta cuenta, ignora este correo.',
+            );
+            return;
           default:
             throw new Error('Trabajo de email desconocido');
         }

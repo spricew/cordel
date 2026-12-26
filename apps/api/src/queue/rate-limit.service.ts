@@ -7,10 +7,13 @@ import { REDIS_CONNECTION } from './queue.tokens.js';
  * - Aceptar invitación: 10 fallos por usuario en 15 minutos → 429
  *   para impedir fuerza bruta o sondeo de tokens.
  * - Pedir recuperación de contraseña: 5 solicitudes por email en 15
- *   minutos → 429, para no convertir el formulario en un cañón de correos. */
+ *   minutos → 429, para no convertir el formulario en un cañón de correos.
+ * - Reenviar verificación de correo: 5 solicitudes por usuario en 15
+ *   minutos → 429, por la misma razón. */
 const LOGIN_MAX_FAILURES = 5;
 const INVITE_ACCEPT_MAX_FAILURES = 10;
 const PASSWORD_RESET_MAX_REQUESTS = 5;
+const EMAIL_VERIFICATION_MAX_REQUESTS = 5;
 const WINDOW_SECONDS = 15 * 60;
 
 @Injectable()
@@ -27,6 +30,10 @@ export class RateLimitService {
 
   private passwordResetKey(email: string): string {
     return `rl:password-reset:${email.toLowerCase()}`;
+  }
+
+  private emailVerificationKey(userId: string): string {
+    return `rl:email-verification:${userId}`;
   }
 
   private async assertBelowLimit(
@@ -83,5 +90,17 @@ export class RateLimitService {
 
   public async registerPasswordResetRequest(email: string): Promise<void> {
     await this.incrementCounter(this.passwordResetKey(email));
+  }
+
+  public async allowEmailVerificationRequest(userId: string): Promise<void> {
+    await this.assertBelowLimit(
+      this.emailVerificationKey(userId),
+      EMAIL_VERIFICATION_MAX_REQUESTS,
+      'Demasiadas solicitudes. Espera unos minutos e intenta de nuevo.',
+    );
+  }
+
+  public async registerEmailVerificationRequest(userId: string): Promise<void> {
+    await this.incrementCounter(this.emailVerificationKey(userId));
   }
 }

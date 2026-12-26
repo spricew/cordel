@@ -1,14 +1,19 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   UnauthorizedException,
   NotFoundException,
 } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
+import type { AccountProfile } from '@cordel/types';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RateLimitService } from '../queue/rate-limit.service.js';
 import type { RegisterDto } from './dto/register.dto.js';
 import type { LoginDto } from './dto/login.dto.js';
+import type { UpdateProfileDto } from './dto/update-profile.dto.js';
+import type { ChangePasswordDto } from './dto/change-password.dto.js';
+import { EmailVerificationService } from './email-verification.service.js';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '../../prisma/generated/client.js';
 
@@ -23,6 +28,22 @@ export interface LoggedUser extends RegisteredUser {
   expiresAt: Date;
 }
 
+interface ProfileRow {
+  id: string;
+  email: string;
+  name: string;
+  emailVerifiedAt: Date | null;
+}
+
+function toAccountProfile(user: ProfileRow): AccountProfile {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
+  };
+}
+
 // La lógica del registro. Recibe datos ya validados (el DTO pasó el
 // ValidationPipe) y devuelve al usuario SIN el hash: el hash jamás sale.
 @Injectable()
@@ -30,6 +51,7 @@ export class AuthService {
   public constructor(
     private readonly prisma: PrismaService,
     private readonly rateLimit: RateLimitService,
+    private readonly emailVerification: EmailVerificationService,
   ) {}
 
   public async register(dto: RegisterDto): Promise<RegisteredUser> {
@@ -44,6 +66,11 @@ export class AuthService {
     const user = await this.prisma.user.create({
       data: { email: dto.email, name: dto.name, passwordHash },
     });
+
+    // El aviso de verificación no bloquea el registro: si falla el envío,
+    // la cuenta igual queda creada y se puede reenviar desde ajustes.
+    await this.emailVerification.sendOnRegister(user);
+
     return { id: user.id, email: user.email, name: user.name };
   }
 
@@ -91,5 +118,64 @@ export class AuthService {
       }
       throw error;
     }
+  }
+
+  public async getProfile(userId: string): Promise<AccountProfile> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, email: true, name: true, emailVerifiedAt: true },
+    });
+    if (user === null) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+    return toAccountProfile(user);
+  }
+
+  public async updateProfile(userId: string, dto: UpdateProfileDto): Promise<AccountProfile> {
+    const existing = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+    if (existing === null) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { name: dto.name },
+      select: { id: true, email: true, name: true, emailVerifiedAt: true },
+    });
+    return toAccountProfile(user);
+  }
+
+  public async changePassword(
+    userId: string,
+    sessionToken: string,
+    dto: ChangePasswordDto,
+  ): Promise<void> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, passwordHash: true },
+    });
+    if (user === null) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+
+    const matches = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    if (!matches) {
+      throw new BadRequestException('La contraseña actual no es correcta');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: { passwordHash },
+      });
+      // Se conserva la sesión actual y se cierran las demás.
+      await tx.session.deleteMany({
+        where: { userId, token: { not: sessionToken } },
+      });
+    });
   }
 }
