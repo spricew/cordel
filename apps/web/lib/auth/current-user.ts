@@ -1,14 +1,15 @@
 import { cache } from 'react';
-import type { UserSummary } from '@cordel/types';
+import type { AccountProfile } from '@cordel/types';
 
 import { authFetch } from '@/lib/api';
+import { isAccountProfile } from '@/lib/api-guards';
 
 /**
  * Usuario de la sesión actual, o `null` si el token ya no sirve.
  * `cache()` memoriza el resultado durante un mismo request: si el layout
- * y la página lo piden, se hace un solo GET /auth/me.
+ * y la página lo piden, se hace solo un GET /auth/me.
  */
-export const getCurrentUser = cache(async (): Promise<UserSummary | null> => {
+export const getCurrentUser = cache(async (): Promise<AccountProfile | null> => {
   const result = await authFetch('/api/v1/auth/me');
 
   if (!result.ok) {
@@ -29,25 +30,9 @@ export const getCurrentUser = cache(async (): Promise<UserSummary | null> => {
 
   const data: unknown = await result.response.json();
 
-  if (!isUserSummary(data)) {
+  if (!isAccountProfile(data)) {
     throw new Error('La API devolvió un usuario con una forma inesperada');
   }
 
   return data;
 });
-
-function isUserSummary(value: unknown): value is UserSummary {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-
-  const candidate = value as Record<string, unknown>;
-
-  return (
-    typeof candidate.id === 'string' &&
-    candidate.id !== '' &&
-    typeof candidate.email === 'string' &&
-    candidate.email !== '' &&
-    typeof candidate.name === 'string'
-  );
-}

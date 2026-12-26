@@ -1,4 +1,5 @@
 import type {
+  AccountProfile,
   Attachment,
   AuditAction,
   AuditLog,
@@ -36,6 +37,16 @@ export function isUserSummary(value: unknown): value is UserSummary {
     typeof value.id === 'string' &&
     typeof value.email === 'string' &&
     typeof value.name === 'string'
+  );
+}
+
+export function isAccountProfile(value: unknown): value is AccountProfile {
+  if (!isUserSummary(value)) return false;
+
+  const candidate = value as UserSummary & { emailVerifiedAt?: unknown };
+
+  return (
+    candidate.emailVerifiedAt === null || typeof candidate.emailVerifiedAt === 'string'
   );
 }
 

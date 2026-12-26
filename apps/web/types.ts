@@ -8,6 +8,33 @@ export interface RegisterActionState {
   message?: string;
 }
 
+export interface UpdateProfileFieldErrors {
+  name?: string;
+}
+
+export interface UpdateProfileState {
+  status: 'idle' | 'success' | 'error';
+  message?: string;
+  fieldErrors?: UpdateProfileFieldErrors;
+}
+
+export interface ChangePasswordFieldErrors {
+  currentPassword?: string;
+  newPassword?: string;
+  confirmPassword?: string;
+}
+
+export interface ChangePasswordState {
+  status: 'idle' | 'success' | 'error';
+  message?: string;
+  fieldErrors?: ChangePasswordFieldErrors;
+}
+
+export interface EmailVerificationState {
+  status: 'idle' | 'success' | 'error';
+  message?: string;
+}
+
 export interface ForgotPasswordState {
   status: 'idle' | 'success' | 'error';
   message?: string;
