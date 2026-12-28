@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 
-import { Navbar } from '@/components/layout/Navbar';
+import { AuthNavbar } from '@/components/layout/AuthNavbar';
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <Navbar />
+      <AuthNavbar />
       {children}
     </>
   );

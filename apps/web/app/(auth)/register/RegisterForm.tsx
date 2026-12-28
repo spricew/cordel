@@ -17,15 +17,18 @@ export function RegisterForm() {
   const [confirmPassword, setConfirmPassword] = useState('');
 
   return (
-    <form action={formAction} className="relative flex flex-col gap-y-space-md w-115 z-100">
-      <header>
-        <span className="text-headline-lg">Crear cuenta</span>
-        <p className="text-body-lg text-muted/90">
+    <form
+      action={formAction}
+      className="flex w-full flex-col gap-y-space-md lg:[@media(max-height:699px)]:gap-y-2"
+    >
+      <header className="flex flex-col gap-y-1 lg:[@media(max-height:699px)]:gap-y-0.5">
+        <h1 className="text-headline-lg text-primary">Crear cuenta</h1>
+        <p className="text-pretty text-body-md text-muted sm:text-body-lg">
           Potencia la productividad de tu empresa ahora mismo
         </p>
       </header>
 
-      <div className="flex flex-col gap-y-space-xs">
+      <div className="flex flex-col gap-y-space-sm lg:[@media(max-height:699px)]:gap-y-1">
         <PrimaryInput
           label="Nombre"
           type="text"
@@ -86,7 +89,7 @@ export function RegisterForm() {
         </p>
       )}
 
-      <div className="flex flex-col gap-y-3">
+      <div className="flex flex-col gap-y-3 lg:[@media(max-height:699px)]:gap-y-2">
         <Button type="submit" size="lg" fullWidth loading={pending}>
           Crear cuenta
         </Button>
@@ -95,7 +98,7 @@ export function RegisterForm() {
           Ya tengo cuenta
         </ButtonLink>
 
-        <p className="text-body-sm text-center text-muted">
+        <p className="text-center text-body-sm text-muted">
           Al crear tu cuenta estás aceptando todos nuestros <a>Términos y condiciones</a>
         </p>
       </div>
