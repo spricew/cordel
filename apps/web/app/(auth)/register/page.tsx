@@ -45,9 +45,11 @@ export default function Register() {
 
         <section
           aria-label="Crear cuenta"
-          className="rise-in glass-surface mt-3 flex w-full flex-col justify-center self-stretch px-5 py-4 sm:mx-auto sm:mt-8 sm:max-w-xl sm:px-8 sm:py-8 lg:mt-0 lg:max-w-none lg:px-8 lg:py-8 lg:[@media(min-height:700px)_and_(max-height:760px)]:py-5 lg:[@media(max-height:699px)]:py-3 xl:px-10"
+          className="fade-in glass-surface mt-3 flex w-full flex-col justify-center self-stretch px-5 py-4 sm:mx-auto sm:mt-8 sm:max-w-xl sm:px-8 sm:py-8 lg:mt-0 lg:max-w-none lg:px-8 lg:py-8 lg:[@media(min-height:700px)_and_(max-height:760px)]:py-5 lg:[@media(max-height:699px)]:py-3 xl:px-10"
         >
-          <RegisterForm />
+          <div className="rise-in">
+            <RegisterForm />
+          </div>
         </section>
       </div>
     </main>
