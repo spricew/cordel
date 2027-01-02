@@ -50,9 +50,12 @@ cordel/
 │   │   ├── .env.example      # plantilla de variables de entorno
 │   │   ├── package.json
 │   │   └── README.md         # detalle de la API
-│   └── web/                  # Frontend Next.js 16 (App Router, Tailwind 4)
-│       ├── app/              # rutas (/, /register)
-│       ├── components/       # UI y layout
+│   └── web/                  # Frontend Next.js 16 (App Router, Tailwind 4, Vitest, Playwright)
+│       ├── app/              # rutas (landing, auth, organizaciones, equipos, tareas, ajustes)
+│       ├── components/       # UI, layout, notificaciones, organizaciones y equipos
+│       ├── lib/              # clientes API, guards, presentación y helpers
+│       ├── actions/          # Server Actions
+│       ├── e2e/              # smoke E2E con Playwright
 │       ├── package.json
 │       └── README.md         # detalle de la web
 ├── packages/
@@ -91,25 +94,27 @@ cordel/
 | `pnpm dev:web`      | Levanta solo la web en watch                |
 | `pnpm build`        | Compila todos los paquetes                  |
 | `pnpm typecheck`    | Verificación de tipos en todos los paquetes |
-| `pnpm test`         | Ejecuta todas las pruebas                   |
+| `pnpm test`         | Ejecuta las pruebas unitarias de API y web  |
 | `pnpm lint`         | Lint con autofix en todos los paquetes      |
 | `pnpm format`       | Formatea con Prettier                       |
 | `pnpm format:check` | Revisa que el formato esté correcto         |
 
 ### Por paquete (filtro)
 
-| Comando                         | Qué hace                        |
-| :------------------------------ | :------------------------------ |
-| `pnpm --filter api build`       | Compila la API a `dist/`        |
-| `pnpm --filter api test`        | Pruebas unitarias de la API     |
-| `pnpm --filter api test:e2e`    | Pruebas e2e de la API           |
-| `pnpm --filter api typecheck`   | Verificación de tipos de la API |
-| `pnpm --filter api db:generate` | Genera el cliente Prisma        |
-| `pnpm --filter api db:migrate`  | Aplica migraciones de Prisma    |
-| `pnpm --filter api db:seed`     | Ejecuta el seed de desarrollo   |
-| `pnpm --filter api db:studio`   | Abre Prisma Studio              |
-| `pnpm --filter web build`       | Compila la web para producción  |
-| `pnpm --filter web typecheck`   | Verificación de tipos de la web |
+| Comando                         | Qué hace                                 |
+| :------------------------------ | :--------------------------------------- |
+| `pnpm --filter api build`       | Compila la API a `dist/`                 |
+| `pnpm --filter api test`        | Pruebas unitarias de la API              |
+| `pnpm --filter api test:e2e`    | Pruebas e2e de la API                    |
+| `pnpm --filter api typecheck`   | Verificación de tipos de la API          |
+| `pnpm --filter api db:generate` | Genera el cliente Prisma                 |
+| `pnpm --filter api db:migrate`  | Aplica migraciones de Prisma             |
+| `pnpm --filter api db:seed`     | Ejecuta el seed de desarrollo            |
+| `pnpm --filter api db:studio`   | Abre Prisma Studio                       |
+| `pnpm --filter web build`       | Compila la web para producción           |
+| `pnpm --filter web test`        | Pruebas de componentes y lógica (Vitest) |
+| `pnpm --filter web test:e2e`    | Smoke E2E con Playwright                 |
+| `pnpm --filter web typecheck`   | Verificación de tipos de la web          |
 
 ## 🚀 Primeros pasos
 
@@ -203,6 +208,8 @@ El slug se valida en el servidor con la regex `^[a-z0-9]+(?:-[a-z0-9]+)*$` y **n
 > 🧪 Las pruebas de la API **no usan SWC**: el transformador `vite.plugin-tsc.ts` compila con el mismo `tsc` que `nest build`, porque los binarios nativos de SWC no cargan en esta máquina y esbuild no emite `emitDecoratorMetadata` (requerido por NestJS).
 >
 > 🔐 Las variables de entorno se validan con **Zod** al arranque; si algo falta o está mal formado, la API no levanta.
+>
+> 🧪 Las pruebas unitarias de la API y de la web no necesitan infraestructura. Los e2e de la API requieren PostgreSQL y Redis activos, y limpian los datos que crean. El smoke E2E de la web levanta API y web automáticamente (o reutiliza las que ya estén corriendo) y necesita un navegador de Playwright: instálalo con `pnpm --filter @cordel/web exec playwright install chromium` o usa Chrome local con `PLAYWRIGHT_CHANNEL=chrome`.
 
 ## 📄 Licencia
 

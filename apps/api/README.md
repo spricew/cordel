@@ -38,6 +38,13 @@ La API expone todas sus rutas bajo el prefijo global `/api/v1` y sigue una arqui
 | `pnpm --filter api db:seed`     | Ejecuta el seed de desarrollo                  |
 | `pnpm --filter api db:studio`   | Abre Prisma Studio                             |
 
+## Pruebas
+
+- **Unitarias** (`src/**/*.spec.ts`): servicios de tareas, subtareas, comentarios, adjuntos, notificaciones, equipos, roles y permisos. Simulan Prisma y sus dependencias, así que corren sin PostgreSQL ni Redis con `pnpm --filter api test`.
+- **E2E** (`test/**/*.e2e-spec.ts`): levantan la app Nest real con Supertest usando el mismo bootstrap que `main.ts` (`test/e2e-helpers.ts`) y cubren auth, invitaciones, aislamiento multi-tenant, notificaciones, comentarios, adjuntos, organizaciones/RBAC y recuperación de contraseña. Se ejecutan con `pnpm --filter api test:e2e`.
+- Los e2e requieren **PostgreSQL y Redis** activos (el worker de BullMQ arranca con la app). Cada archivo usa un prefijo único y limpia al terminar con `cleanupTenantData` / `cleanupEmailFiles`: no deja filas, adjuntos en disco ni correos de prueba.
+- Sin `SMTP_HOST`, los correos se escriben como `.txt` en `storage/emails`; los adjuntos se guardan en `storage/attachments`. Ambos directorios se crean solos y se limpian en los e2e.
+
 ## Estructura interna
 
 ```
