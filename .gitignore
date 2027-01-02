@@ -28,6 +28,11 @@ lerna-debug.log*
 .DS_Store
 *.pem
 
+# testing artifacts
+test-results/
+playwright-report/
+blob-report/
+
 # platform
 .vercel
 .idea/
